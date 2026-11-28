@@ -144,7 +144,7 @@ describe("mount.run", () => {
       },
     });
 
-    assert.equal(await run(fixture, { battle: true }), false);
+    assert.equal(await run(fixture), false);
 
     const state = fixture.ns.mount.state();
     assert.equal(state.mounted, false);
@@ -392,6 +392,107 @@ describe("mount.run", () => {
       fixture.api.calls.zipMount.map((call) => call[0]),
       ["/download/com.example.server.zip", "/download/client.zip"]
     );
+  });
+
+  // The host's server runs only the mods it published, so a viewer's extra
+  // server mod must not replace base files on the viewer's client.
+  describe("on a co-op viewer", () => {
+    function viewerScene() {
+      return scene({
+        cmmOptions: {
+          serverMods: [
+            mod({ identifier: "com.host", installedPath: "/host.zip" }),
+            mod({
+              identifier: "com.extra",
+              installedPath: "/extra.zip",
+              companions: ["com.extra-client"],
+            }),
+          ],
+          clientMods: [
+            mod({
+              identifier: "com.extra-client",
+              installedPath: "/extra-client.zip",
+            }),
+          ],
+        },
+        stubs: {
+          localStorage: fakeSessionStorage({
+            gw_server_mods_viewer_host_mods: JSON.stringify(["com.host"]),
+          }),
+          sessionStorage: fakeSessionStorage({
+            gw_campaign_role: JSON.stringify("viewer"),
+          }),
+        },
+      });
+    }
+
+    it("mounts only the server mods the host runs", async () => {
+      const fixture = viewerScene();
+
+      assert.equal(await run(fixture), true);
+
+      assert.deepEqual(
+        fixture.api.calls.zipMount.map((call) => call[0]),
+        ["/host.zip"]
+      );
+      assert.deepEqual(
+        fixture.ns.mount.state().mods.map((m) => m.identifier),
+        ["com.host"]
+      );
+    });
+
+    // The probe checks the referee's input, and only the host runs the referee.
+    it("does not read the referee's spec:// list", async () => {
+      const fixture = viewerScene();
+
+      assert.equal(await run(fixture), true);
+
+      assert.equal(
+        fixture.$.ajaxCalls.some(
+          (call) => call.url === "spec://pa/units/unit_list.json"
+        ),
+        false
+      );
+    });
+
+    it("does not alarm about a folder mod it is not mounting", async () => {
+      const fixture = scene({
+        cmmOptions: {
+          serverMods: [
+            mod({ identifier: "com.host", installedPath: "/host.zip" }),
+            mod({
+              identifier: "com.folder",
+              fileSystem: true,
+              installedPath: "/mods/folder/",
+            }),
+          ],
+        },
+        stubs: {
+          localStorage: fakeSessionStorage({
+            gw_server_mods_viewer_host_mods: JSON.stringify(["com.host"]),
+          }),
+          sessionStorage: fakeSessionStorage({
+            gw_campaign_role: JSON.stringify("viewer"),
+            gw_server_mods_relevance: JSON.stringify({ "com.folder": true }),
+          }),
+        },
+      });
+
+      await run(fixture);
+
+      assert.equal(fixture.alarm("filesystem_server_mod").length, 0);
+    });
+
+    it("mounts only those inside a teardown's rebuild", async () => {
+      const fixture = viewerScene();
+
+      await fixture.ns.mount.beforeContentRemount();
+
+      assert.deepEqual(
+        fixture.api.calls.zipMount.map((call) => call[0]),
+        ["/host.zip"]
+      );
+    });
   });
 
   it("leaves the renderer alone during a battle", async () => {
@@ -737,7 +838,7 @@ describe("the merged unit list", () => {
     await run(fixture);
 
     // The base list is still captured - that read belongs to the mount, not the
-    // merge - but no mod list is read and nothing is written.
+    // merge - but no mod's list is read and nothing is written.
     assert.equal(
       fixture.$.ajaxCalls.filter((call) => call.url === ROOT_LIST).length,
       1
@@ -881,6 +982,108 @@ describe("the merged unit list", () => {
       fixture.console.lines.log.includes("[GW-SM] base unit list not read"),
       true
     );
+  });
+
+  // After the first root batch the base path serves whichever faction zip
+  // mounted last, so a retry would store that faction's list as the base.
+  function failingFirstBaseRead() {
+    let reads = 0;
+    return (url) => {
+      if (url === ROOT_LIST) {
+        reads += 1;
+        if (reads === 1) {
+          throw new Error("404");
+        }
+        return JSON.stringify({ units: ["/pa/units/shadowing.json"] });
+      }
+      if (url === MOD_LIST) {
+        return JSON.stringify({ units: ["/pa/units/faction.json"] });
+      }
+      return "";
+    };
+  }
+
+  it("does not retry a failed base read after this page's root batch", async () => {
+    const storage = fakeSessionStorage(undefined, { setItemThrows: true });
+    const fixture = scene({
+      ajax: failingFirstBaseRead(),
+      stubs: { sessionStorage: storage },
+    });
+
+    await run(fixture);
+    fixture.ns.mount.invalidate();
+    assert.equal(await run(fixture), true);
+
+    assert.equal(
+      fixture.$.ajaxCalls.filter((call) => call.url === ROOT_LIST).length,
+      1
+    );
+    const written = unitListMounts(fixture).map((call) =>
+      JSON.parse(call[0]["/pa/units/unit_list.json"])
+    );
+    assert.deepEqual(written[1].units, ["/pa/units/faction.json"]);
+    assert.equal(
+      fixture.console.lines.log.includes(
+        "[GW-SM] base unit list not read: the root mounts shadow it"
+      ),
+      true
+    );
+    assert.equal(
+      fixture.console.lines.log.includes(
+        "[GW-SM] root mount mark not persisted"
+      ),
+      true
+    );
+  });
+
+  // The page's first run reads the base list before it reads the root mount
+  // record; finding the zips still mounted stops every later read.
+  it("stops reading the base list once the page finds an earlier page's zips", async () => {
+    const storage = fakeSessionStorage(undefined, { setItemThrows: true });
+    let baseReads = 0;
+    const fixture = scene({
+      stubs: { sessionStorage: storage },
+      ajax: (url) => {
+        if (url === ROOT_RECORD_URL) {
+          return "/download/com.example.server.zip@1.0.0";
+        }
+        if (url === ROOT_LIST) {
+          baseReads += 1;
+          throw new Error("404");
+        }
+        return url.endsWith("unit_list.json")
+          ? JSON.stringify({ units: ["/pa/units/faction.json"] })
+          : "";
+      },
+    });
+
+    await run(fixture);
+    fixture.ns.mount.invalidate();
+    await run(fixture);
+
+    assert.equal(fixture.api.calls.zipMount.length, 1);
+    assert.equal(baseReads, 1);
+  });
+
+  it("does not retry a failed base read in a later scene", async () => {
+    const storage = fakeSessionStorage();
+    const ajax = failingFirstBaseRead();
+    const first = scene({ ajax, stubs: { sessionStorage: storage } });
+
+    await run(first);
+
+    const later = scene({ ajax, stubs: { sessionStorage: storage } });
+    assert.equal(await run(later), true);
+
+    assert.equal(
+      later.$.ajaxCalls.some((call) => call.url === ROOT_LIST),
+      false
+    );
+    assert.equal(storage.store.gw_server_mods_vanilla_units, undefined);
+    const written = JSON.parse(
+      unitListMounts(later)[0][0]["/pa/units/unit_list.json"]
+    );
+    assert.deepEqual(written.units, ["/pa/units/faction.json"]);
   });
 
   it("still merges when Community Mods leaves the merge enabled", async () => {
@@ -1941,164 +2144,5 @@ describe("mount.run afterModuleLoads", () => {
 
     assert.equal(await run(fixture, AFTER_LOADS), true);
     assert.equal(timers.pending(), 0);
-  });
-});
-
-// spec:// keeps the first read of the referee's list for the whole process, so
-// a battle whose merge differs from the first one gets the old list.
-describe("the pinned unit list", () => {
-  const PINNED = "gw_server_mods_pinned_unit_list";
-  const FIRST = ["/pa/units/a.json", "/pa/units/b.json"].join("\n");
-
-  function pinned(stored, options) {
-    const storage = fakeSessionStorage(
-      stored === undefined ? {} : { [PINNED]: stored }
-    );
-    const fixture = scene(
-      Object.assign({ stubs: { sessionStorage: storage } }, options)
-    );
-    fixture.storage = storage;
-    return fixture;
-  }
-
-  it("records the first merge of the process and raises nothing", async () => {
-    const fixture = pinned();
-
-    assert.equal(await run(fixture), true);
-    await run(fixture);
-
-    assert.equal(fixture.storage.store[PINNED], FIRST);
-    assert.deepEqual(fixture.codes(), []);
-  });
-
-  it("raises unit_list_pinned when a later merge differs", async () => {
-    const fixture = pinned(FIRST, {
-      lists: { [MOD_LIST]: JSON.stringify({ units: ["/pa/units/c.json"] }) },
-    });
-
-    await run(fixture);
-
-    assert.deepEqual(fixture.alarm("unit_list_pinned")[0].detail, {
-      pinned: FIRST.length,
-      current: "/pa/units/a.json\n/pa/units/c.json".length,
-    });
-    assert.equal(fixture.storage.store[PINNED], FIRST);
-  });
-
-  it("does not count the order of the units", async () => {
-    const fixture = pinned(FIRST, {
-      lists: {
-        [ROOT_LIST]: JSON.stringify({ units: ["/pa/units/b.json"] }),
-        [MOD_LIST]: JSON.stringify({ units: ["/pa/units/a.json"] }),
-      },
-    });
-
-    await run(fixture);
-
-    assert.deepEqual(fixture.codes(), []);
-  });
-
-  // With the merge off, the referee reads whichever zip shadowed the path,
-  // which only the set decides.
-  it("keys an unmerged list on the mounted set", async () => {
-    const off = { serverMods: [mod()], mergeUnitServerMods: false };
-    const first = pinned(undefined, { cmmOptions: off });
-
-    await run(first);
-    const key = first.storage.store[PINNED];
-    assert.match(key, /^unmerged\n/);
-
-    const same = pinned(key, { cmmOptions: off });
-    await run(same);
-    assert.deepEqual(same.codes(), []);
-
-    const other = pinned(key, {
-      cmmOptions: Object.assign({}, off, {
-        serverMods: [mod({ identifier: "com.other", version: "2" })],
-      }),
-    });
-    await run(other);
-    assert.equal(other.alarm("unit_list_pinned").length, 1);
-  });
-
-  // A refused merge says nothing about the set, and unit_list_unmerged
-  // already reports it.
-  it("checks nothing when the merged list was not mounted", async () => {
-    const refused = pinned(FIRST, {
-      apiOptions: {
-        mountMemoryFiles: (files) =>
-          "/pa/units/unit_list.json" in files
-            ? rejected("refused")
-            : resolved(),
-      },
-    });
-    await run(refused);
-    assert.equal(refused.alarm("unit_list_pinned").length, 0);
-
-    const missing = pinned(undefined, {
-      apiOptions: { mountMemoryFiles: false },
-    });
-    await run(missing);
-    assert.equal(PINNED in missing.storage.store, false);
-  });
-
-  it("checks nothing on a root-only run", async () => {
-    const fixture = pinned();
-
-    await run(fixture, { rootOnly: true, remountContent: false });
-
-    assert.equal(PINNED in fixture.storage.store, false);
-  });
-
-  it("logs and raises nothing when sessionStorage cannot be written", async () => {
-    const storage = fakeSessionStorage({}, { setItemThrows: true });
-    const fixture = scene({ stubs: { sessionStorage: storage } });
-
-    assert.equal(await run(fixture), true);
-    assert.equal(fixture.alarm("unit_list_pinned").length, 0);
-    assert.equal(
-      fixture.console.lines.log.includes(
-        "[GW-SM] pinned unit list not checked QuotaExceededError"
-      ),
-      true
-    );
-  });
-
-  describe("a battle with no server mods", () => {
-    const none = { serverMods: [], installedStore: "resolved" };
-
-    it("records the base list", async () => {
-      const fixture = pinned(undefined, { cmmOptions: none });
-
-      await run(fixture, { battle: true });
-
-      assert.equal(fixture.storage.store[PINNED], "");
-    });
-
-    it("raises unit_list_pinned after a merge", async () => {
-      const fixture = pinned(FIRST, { cmmOptions: none });
-
-      await run(fixture, { battle: true });
-
-      assert.equal(fixture.alarm("unit_list_pinned").length, 1);
-    });
-
-    // connect_to_game's first run sees no mods before Community Mods has
-    // read its store, and a scene entry reads nothing through spec://.
-    it("records nothing before the store is read or outside a battle", async () => {
-      const early = pinned(FIRST, {
-        cmmOptions: { serverMods: [], installedStore: "pending" },
-      });
-      await run(early, { battle: true });
-      assert.deepEqual(early.codes(), []);
-
-      const entry = pinned(undefined, { cmmOptions: none });
-      await run(entry, { remountContent: false });
-      assert.equal(PINNED in entry.storage.store, false);
-
-      const unknown = pinned(undefined, { cmmOptions: { serverMods: [] } });
-      await run(unknown, { battle: true });
-      assert.equal(PINNED in unknown.storage.store, false);
-    });
   });
 });

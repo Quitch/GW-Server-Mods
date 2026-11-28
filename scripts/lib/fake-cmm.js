@@ -35,9 +35,9 @@ function createFakeCmm(options) {
   if (opts.clientMods) {
     mgr.activeInstalledClientMods = () => opts.clientMods;
   }
-  // The db extender's jQuery Deferred, read through state().
-  if (opts.installedStore !== undefined) {
-    mgr.installedMods = { ready: { state: () => opts.installedStore } };
+  // The db extender's jQuery Deferred, for code that waits on it.
+  if (opts.installedReady !== undefined) {
+    mgr.installedMods = { ready: opts.installedReady };
   }
   if (opts.mergeUnitServerMods !== undefined) {
     mgr.mergeUnitServerMods = () => opts.mergeUnitServerMods;

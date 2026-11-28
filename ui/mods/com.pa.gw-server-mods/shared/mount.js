@@ -134,6 +134,7 @@
 
     return rootMountsSurvived(key).then(function (survived) {
       if (survived) {
+        markRootBatch();
         rootMountedAt = generation;
         rootMountedFor = key;
 
@@ -144,8 +145,35 @@
     });
   }
 
+  // Set once root zips are known to be mounted in this process. See design.md.
+  var ROOT_BATCH_KEY = "gw_server_mods_root_batch";
+  var rootBatchStarted = false;
+
+  function markRootBatch() {
+    rootBatchStarted = true;
+
+    try {
+      sessionStorage.setItem(ROOT_BATCH_KEY, "true");
+    } catch (e) {
+      ns.log("root mount mark not persisted");
+    }
+  }
+
+  function rootBatchSeen() {
+    if (rootBatchStarted) {
+      return true;
+    }
+
+    try {
+      return sessionStorage.getItem(ROOT_BATCH_KEY) === "true";
+    } catch (e) {
+      return false;
+    }
+  }
+
   function mountBatch(mods, key, generation) {
     if (key.length) {
+      markRootBatch();
       writeRootRecord("", generation);
     }
 
@@ -178,9 +206,8 @@
       return Promise.resolve(generation);
     }
 
-    var mods = ns.manifest
-      .activeServerMods()
-      .concat(ns.manifest.pairedClientMods());
+    var active = ns.manifest.serverModsToMount();
+    var mods = active.concat(ns.manifest.pairedClientMods(active));
 
     if (!mods.length) {
       return Promise.resolve(generation);
@@ -200,10 +227,8 @@
     contentRegisteredAt = generation;
   }
 
-  // spec:// rejects a query string, so cache-busting it returns 404.
-  // Mounting alone leaves models and textures unregistered with the renderer.
   // Skipped when the catalogue was already rebuilt over this generation's root
-  // mounts, by this mod or by Community Mods through the hooks.
+  // mounts, by this mod or by Community Mods through the hooks. See design.md.
   function remountContent(generation) {
     if (contentRegisteredAt === generation) {
       return Promise.resolve(false);
@@ -222,6 +247,7 @@
   }
 
   function readUnitList(url) {
+    // spec:// rejects a query string, so cache-busting it returns 404.
     return Promise.resolve(
       $.ajax({
         url: url,
@@ -273,12 +299,16 @@
     return vanillaUnits;
   }
 
-  // Called before the first mount of a run, so the read still sees the base
-  // game. Resolves either way: a base list that cannot be read costs four units
-  // in one faction combination, and must never cost a battle.
+  // Resolves either way: a base list that cannot be read costs four units in
+  // one faction combination, and must never cost a battle. See design.md.
   function captureVanillaUnits() {
     if (loadVanillaUnits()) {
       return Promise.resolve(vanillaUnits);
+    }
+
+    if (rootBatchSeen()) {
+      ns.log("base unit list not read: the root mounts shadow it");
+      return Promise.resolve(undefined);
     }
 
     return readUnitList("coui://pa/units/unit_list.json").then(
@@ -312,14 +342,8 @@
     }
   }
 
-  // The last merge this scene mounted, kept so a root-only run can put it
-  // back: its zip mounts land at "/" after the memory file and re-shadow it.
-  // The merge itself cannot run there - its spec:/server_mods/<id>/ reads
-  // exist only once CommunityModsManager.mountServerMods has run, and spec:
-  // pins a path's first read for the whole process. Scene-scoped on purpose:
-  // the harmful sequence - a battle mount then a root-only one - happens
-  // inside gw_play, gw_start has no merge to restore, and a merge carried
-  // across scenes could name the wrong mod set. See design.md.
+  // The last merge this scene mounted, for a root-only run to put back.
+  // See design.md.
   var mergedUnitFile;
 
   // Every faction ships its own unit_list.json and the root mounts shadow each
@@ -332,26 +356,21 @@
       mgr.mergeUnitServerMods() === false
     ) {
       ns.log("unit list merge disabled by Community Mods");
-      return Promise.resolve("unmerged\n" + rootKey(mods));
+      return Promise.resolve();
     }
 
-    // The referee's path is never read through spec:// here: the engine caches
-    // a spec:// path after its first read, and the referee reads the merged
-    // list through spec://, so a read of it here would pin the unmerged list
-    // for the whole process. The base list comes from captureVanillaUnits
-    // rather than a read taken now, which the root mounts would shadow.
-    // See design.md.
+    var zips = _.filter(mods, function (mod) {
+      return !mod.fileSystem;
+    });
+
+    // The base list comes from captureVanillaUnits rather than a read taken
+    // now, which the root mounts would shadow. See design.md.
     var reads = [Promise.resolve(loadVanillaUnits())].concat(
-      _.map(
-        _.filter(mods, function (mod) {
-          return !mod.fileSystem;
-        }),
-        function (mod) {
-          return readUnitList(
-            "spec:/" + ns.manifest.modRoot(mod) + "pa/units/unit_list.json"
-          );
-        }
-      )
+      _.map(zips, function (mod) {
+        return readUnitList(
+          "spec:/" + ns.manifest.modRoot(mod) + "pa/units/unit_list.json"
+        );
+      })
     );
 
     return ns.settled(reads).then(function (lists) {
@@ -359,11 +378,9 @@
     });
   }
 
-  // Resolves with the key checkPinnedUnitList compares: the merged units
-  // sorted, "" when no mod adds a list, or null when the merge did not mount.
   function mountMergedList(base, modLists) {
     if (!modLists.length) {
-      return Promise.resolve("");
+      return Promise.resolve();
     }
 
     var merged = _.union.apply(_, [base || []].concat(modLists));
@@ -372,7 +389,7 @@
 
     if (!api.file || !_.isFunction(api.file.mountMemoryFiles)) {
       reportUnmerged(detail, "mountMemoryFiles unavailable");
-      return Promise.resolve(null);
+      return Promise.resolve();
     }
 
     return Promise.resolve(
@@ -381,61 +398,11 @@
       function () {
         mergedUnitFile = { payload: payload, detail: detail };
         ns.log("merged unit list", detail);
-
-        return merged.slice().sort().join("\n");
       },
       function (error) {
         reportUnmerged(detail, String(error));
-
-        return null;
       }
     );
-  }
-
-  // The key of this page's last battle merge. run() never overlaps two runs,
-  // so the key read after a merge is that run's.
-  var mergeKey;
-
-  function mergeForBattle(mods) {
-    mergeKey = undefined;
-
-    return mergeUnitList(mods).then(function (key) {
-      mergeKey = key;
-    });
-  }
-
-  // verify() is the first read of the referee's spec:// list, and spec:// keeps
-  // that read for the whole process, so a later battle with another merge
-  // still gets the first one. sessionStorage lives as long. A key that is not
-  // a string is a merge that failed, which says nothing about the set.
-  // See design.md.
-  var PINNED_KEY = "gw_server_mods_pinned_unit_list";
-
-  function checkPinnedUnitList(current) {
-    var pinned;
-
-    if (!_.isString(current)) {
-      return;
-    }
-
-    try {
-      pinned = sessionStorage.getItem(PINNED_KEY);
-
-      if (pinned === null) {
-        sessionStorage.setItem(PINNED_KEY, current);
-        return;
-      }
-    } catch (e) {
-      ns.log("pinned unit list not checked " + ((e && e.message) || e));
-      return;
-    }
-
-    if (pinned !== current) {
-      ns.alarm("unit_list_pinned", {
-        pinned: pinned.length,
-        current: current.length,
-      });
-    }
   }
 
   // Called by mountRootOnly after its zip mounts, which re-shadow the memory
@@ -501,10 +468,13 @@
   // A folder-installed server mod the client has to render cannot be made
   // visible to it. An AI-only one is unaffected, so this waits for the
   // classification rather than warning about every folder mod.
-  function reportUnmountableMods() {
+  function reportUnmountableMods(mods) {
+    var mounting = _.map(mods, "identifier");
     var stranded = _.filter(
       ns.manifest.clientRelevantServerMods(),
-      "fileSystem"
+      function (mod) {
+        return mod.fileSystem && _.includes(mounting, mod.identifier);
+      }
     );
 
     _.forEach(stranded, function (mod) {
@@ -522,17 +492,22 @@
       checks.push(probe("coui:/" + ns.manifest.modRoot(mod) + "modinfo.json"));
     });
 
-    // The referee's own input.
-    checks.push(probe("spec://pa/units/unit_list.json"));
+    // The referee's own input, so a viewer skips it. See design.md.
+    var referee = !ns.manifest.viewingHost();
+
+    if (referee) {
+      checks.push(probe("spec://pa/units/unit_list.json"));
+    }
 
     return ns.settled(checks).then(function (results) {
       var ok = !_.includes(results, false);
+      var modCount = mods.length;
 
       if (!ok) {
         ns.alarm("probe_failed", {
           manifest: results[0],
-          mods: results.slice(1, results.length - 1),
-          unitList: results[results.length - 1],
+          mods: results.slice(1, 1 + modCount),
+          unitList: referee ? results[1 + modCount] : null,
         });
       }
 
@@ -592,7 +567,7 @@
     return timed(
       timing,
       "root",
-      mountRoots(mods.concat(ns.manifest.pairedClientMods()), generation)
+      mountRoots(mods.concat(ns.manifest.pairedClientMods(mods)), generation)
     )
       .then(function (result) {
         roots = result;
@@ -619,7 +594,7 @@
     return timed(
       timing,
       "root",
-      mountRoots(mods.concat(ns.manifest.pairedClientMods()), generation)
+      mountRoots(mods.concat(ns.manifest.pairedClientMods(mods)), generation)
     )
       .then(function () {
         return timed(
@@ -637,13 +612,12 @@
           withContent
             ? timed(timing, "content", remountContent(generation))
             : null,
-          timed(timing, "merge", mergeForBattle(mods)),
+          timed(timing, "merge", mergeUnitList(mods)),
           ns.manifest.detectClientRelevance(mods),
         ]);
       })
       .then(function () {
-        reportUnmountableMods();
-        checkPinnedUnitList(mergeKey);
+        reportUnmountableMods(mods);
 
         return timed(timing, "verify", verify(mods));
       })
@@ -795,19 +769,12 @@
     }
 
     var mounting = Promise.resolve(ns.manifest.load()).then(function () {
-      mods = ns.manifest.activeServerMods();
+      mods = ns.manifest.serverModsToMount();
 
       ns.manifest.rememberScenes(mods);
 
       if (!mods.length) {
         ticket.generation = rootGeneration;
-
-        // The referee reads the base list for a battle with none, but an empty
-        // list read before Community Mods has its store is not evidence.
-        if (!rootOnly && options && options.battle && ns.manifest.storeRead()) {
-          checkPinnedUnitList("");
-        }
-
         settle(true, [], timing, ticket);
 
         return true;
@@ -828,10 +795,9 @@
 
   // A single unmount reaches here through two wrappers, and a full cycle costs
   // seconds, so concurrent callers share one run. A caller that needs the
-  // content remount is the exception: a run that skipped it leaves the models
-  // unregistered, so sharing one would start the battle with every unit
-  // invisible. That caller waits for the run in flight and then gets its own -
-  // queued rather than started, since two runs must not overlap their mounts.
+  // content remount is the exception (see design.md): it waits for the run in
+  // flight and then gets its own - queued rather than started, since two runs
+  // must not overlap their mounts.
   // A root-only run in flight is the other exception for a battle caller: it
   // merged nothing and made no /server_mods/<id>/ mounts, so only another
   // root-only caller may share it. So may no caller a run that read a
