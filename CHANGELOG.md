@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- GW Server Mods no longer makes the PA log report translation files it does not ship, once Mod Translations is updated
+- GW Server Mods no longer makes the PA log report translation files it does not ship
 - Fixed co-op Galactic War battles using, for a joining player, files from server mods that only that player has enabled
 - Fixed Galactic War telling you to restart PA after you changed your server mods; no restart is needed
 - Fixed a rare case where Galactic War kept a faction's units after you disabled it, until PA was restarted
