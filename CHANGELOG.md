@@ -1,6 +1,6 @@
 # CHANGELOG
 
-## Unreleased
+## v1.6.2 - 2026-11-28
 
 - GW Server Mods no longer makes the PA log report translation files it does not ship
 - Fixed co-op Galactic War battles using, for a joining player, files from server mods that only that player has enabled
