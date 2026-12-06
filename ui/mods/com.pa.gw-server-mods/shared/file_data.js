@@ -32,23 +32,40 @@
     return null;
   }
 
-  function capped(work) {
-    return new Promise(function (resolve) {
-      var timer = setTimeout(function () {
-        resolve("timeout");
-      }, CAP_MS);
+  function attempt() {
+    return Promise.resolve(ns.manifest.load()).then(function () {
+      var skip = skipReason();
 
-      function done(outcome) {
-        clearTimeout(timer);
-        resolve(outcome);
+      if (skip) {
+        return { skip: skip };
       }
 
-      Promise.resolve(work).then(
+      return Promise.resolve(api.mods.mountModFileData()).then(
         function () {
-          done("ok");
+          return { outcome: "ok" };
         },
         function () {
-          done("failed");
+          return { outcome: "failed" };
+        }
+      );
+    });
+  }
+
+  // The cap covers the store read too: gw_lobby holds its config meanwhile.
+  function capped(work) {
+    return new Promise(function (resolve, reject) {
+      var timer = setTimeout(function () {
+        resolve({ outcome: "timeout" });
+      }, CAP_MS);
+
+      work.then(
+        function (result) {
+          clearTimeout(timer);
+          resolve(result);
+        },
+        function (error) {
+          clearTimeout(timer);
+          reject(error);
         }
       );
     });
@@ -58,27 +75,23 @@
   function mount(where) {
     var started = Date.now();
 
-    return Promise.resolve(ns.manifest.load())
-      .then(function () {
-        var skip = skipReason();
-
-        if (skip) {
-          ns.log("server mod file data not mounted: " + skip, {
+    return capped(attempt())
+      .then(function (result) {
+        if (result.skip) {
+          ns.log("server mod file data not mounted: " + result.skip, {
             where: where,
           });
 
           return false;
         }
 
-        return capped(api.mods.mountModFileData()).then(function (outcome) {
-          ns.log("server mod file data mounted", {
-            where: where,
-            outcome: outcome,
-            ms: Date.now() - started,
-          });
-
-          return outcome === "ok";
+        ns.log("server mod file data mounted", {
+          where: where,
+          outcome: result.outcome,
+          ms: Date.now() - started,
         });
+
+        return result.outcome === "ok";
       })
       .then(undefined, function (error) {
         ns.log(

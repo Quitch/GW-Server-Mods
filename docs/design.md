@@ -200,22 +200,26 @@ portraits, card art and icons.
 
 A co-op viewer that runs a server mod the host does not skips the call and keeps the client
 overlay's order. The layer is every server mod mounted under `/server_mods/`, not the host's set, so
-it would put the viewer's extra mod above the host's content on that client alone. This was not
-tested in game.
+it would put the viewer's extra mod above the host's content on that client alone. Skipping has
+its own cost: that viewer's lobby builds its unit specs without the layer, so on a path a server
+mod and a client mod both ship, the viewer's specs disagree with the server's, as in the `gw_play`
+alone measurement above. Neither path was tested in game.
 
-The call never rejects and never holds a battle. It is capped at 15 s, and the log records each
-outcome: `server mod file data mounted` with `ok`, `failed` or `timeout`, or
+The call never rejects and never holds a battle. It is capped at 15 s, counted from before the
+installed-mods read that `gw_lobby` makes without Community Mods, and the log records each outcome: `server mod file data mounted` with `ok`, `failed` or `timeout`, or
 `server mod file data not mounted: <reason>`.
 
 With the layer, every server mod beats every client mod in a battle, as in a skirmish, GWO
-included. In a battle's `live_game`, Exiles' copy of `pa/ai/platoon_templates/platoon_templates.json`
-replaced GWO's copy.
+included. Exiles' copy of `pa/ai/platoon_templates/platoon_templates.json` replaced GWO's copy in
+a battle's `live_game` and in the config the battle's server received.
 
 The layer was measured on build 124731 on 2026-12-06, on CEF and on Coherent with the probe zips
 above, and on CEF with GWO `develop`, Legion, Bugs, Exiles, commander-merge and build-bar-tabs. In
 a battle's `live_game`, every pair of probe mods read as a skirmish client reads it, and
 `model.unitSpecs` held the same probe stat as the spec the server cooked. A second battle after a
-surrender read the same. The call took 12 to 257 ms. Hiring to connect took 6.2 s against 5.9 s
+surrender read the same. With the real mods, 528 of the 530 unit specs that carry a cost or a
+health held the same values in `model.unitSpecs` as in the server's config; the other two differed
+by float rounding. The call took 12 to 257 ms. Hiring to connect took 6.2 s against 5.9 s
 and 7.6 s without the layer with the probes, and 18.0 s against 17.7 s with the real mods. Connect
 to `live_game` with the real mods took 14.8 s against 13.9 s.
 
@@ -613,12 +617,13 @@ then the server zips, calls the real remount, and records the generation as regi
 server-mod layer) before it settles. The run queued behind the teardown then finds its root
 mounts current and its content registered, and skips both. This mod's own `remountContent()`
 also goes through the accessor; the check finds the root mounts current, and the call is the
-real remount plus the record. Because the accessor also mounts the server zips, a run after it,
-or one that remounts through it, mounts zips that are already mounted. A battle run already
-mounts them on every run, since only the root mounts are checked against a generation. With four
-server mods, a mount of zips already mounted took 26 ms in one run and 675 ms in the other. The
-accessor exists only in the scenes that install the hooks - `gw_play` and a Galactic War
-`connect_to_game` - so `start`, the battle scenes and `community_mods` are untouched. `CommunityModsManager.mountClientMods` and `mountZipMods`
+real remount plus the record. A battle run mounts the server zips on every run, so a run after
+the accessor mounts zips that the accessor has just mounted. With four server mods that mount took
+675 ms and 726 ms. A build that skipped it for the same generation and set saved nothing: the
+unit-list merge after it took 752 ms instead, and the referee hiring to `connect_to_game` took
+9.0 s in both. So the skip was not kept. The accessor exists only in the scenes that install the hooks - `gw_play` and a
+Galactic War `connect_to_game` - so `start`, the battle scenes and `community_mods` are
+untouched. `CommunityModsManager.mountClientMods` and `mountZipMods`
 are not wrapped instead: both are manager internals rather than the engine seam this mod
 already documents taking, and `mountClientMods` also runs in `start`.
 

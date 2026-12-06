@@ -234,6 +234,33 @@ describe("fileData.mount", () => {
     assert.deepEqual(timers.cleared, [2]);
   });
 
+  // gw_lobby holds its config until this settles, and has no Community Mods,
+  // so the installed mods are read from the store first.
+  it("stops waiting at the cap when the installed mods are never read", async () => {
+    const timers = fakeTimers();
+    const fixture = scene({
+      stubs: {
+        setTimeout: timers.setTimeout,
+        clearTimeout: timers.clearTimeout,
+      },
+    });
+    fixture.ns.manifest.load = () => Deferred().promise();
+    let result;
+
+    fixture.ns.fileData.mount("gw_lobby").then((value) => {
+      result = value;
+    });
+    timers.pending[0].fn();
+    await flush();
+
+    assert.equal(result, false);
+    assert.equal(fixture.api.calls.mountModFileData.length, 0);
+    assert.equal(
+      logged(fixture, "server mod file data mounted").outcome,
+      "timeout"
+    );
+  });
+
   it("never rejects, whatever fails before the call", async () => {
     const fixture = scene();
     fixture.ns.manifest.load = () => Promise.reject(new Error("store gone"));
