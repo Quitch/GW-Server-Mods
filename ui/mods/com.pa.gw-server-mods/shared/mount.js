@@ -173,7 +173,7 @@
 
   // See design.md.
   function rootMountOrder(mods) {
-    return mods.slice().reverse().concat(ns.manifest.pairedClientMods(mods));
+    return ns.manifest.pairedClientMods(mods).concat(mods.slice().reverse());
   }
 
   function mountBatch(mods, key, generation) {

@@ -390,18 +390,21 @@ describe("mount.run", () => {
 
     assert.deepEqual(
       fixture.api.calls.zipMount.map((call) => call[0]),
-      ["/download/com.example.server.zip", "/download/client.zip"]
+      ["/download/client.zip", "/download/com.example.server.zip"]
     );
   });
 
-  // The last zip mounted at "/" wins a path, and on the server the first mod
-  // in the mount order does, so the first must mount last here.
-  describe("root-mounts the server mods in reverse mount order, companions last", () => {
+  // See design.md.
+  describe("root-mounts the companions in client order, then the server mods in reverse mount order", () => {
     function orderedScene() {
       return scene({
         cmmOptions: {
           serverMods: [
-            mod({ identifier: "com.first", installedPath: "/first.zip" }),
+            mod({
+              identifier: "com.first",
+              installedPath: "/first.zip",
+              companions: ["com.first-client"],
+            }),
             mod({
               identifier: "com.second",
               installedPath: "/second.zip",
@@ -413,6 +416,10 @@ describe("mount.run", () => {
             mod({
               identifier: "com.second-client",
               installedPath: "/second-client.zip",
+            }),
+            mod({
+              identifier: "com.first-client",
+              installedPath: "/first-client.zip",
             }),
           ],
         },
@@ -434,7 +441,13 @@ describe("mount.run", () => {
 
         assert.deepEqual(
           fixture.api.calls.zipMount.map((call) => call[0]),
-          ["/third.zip", "/second.zip", "/first.zip", "/second-client.zip"]
+          [
+            "/second-client.zip",
+            "/first-client.zip",
+            "/third.zip",
+            "/second.zip",
+            "/first.zip",
+          ]
         );
       });
     }
@@ -1433,8 +1446,8 @@ describe("mount.run rootOnly", () => {
     assert.equal(await run(fixture, { rootOnly: true }), true);
 
     assert.deepEqual(fixture.api.calls.zipMount, [
-      ["/download/com.example.server.zip", "/", false],
       ["/download/com.faction-client.zip", "/", false],
+      ["/download/com.example.server.zip", "/", false],
     ]);
     assert.equal(fixture.api.calls.remount.length, 1);
     assert.deepEqual(unitListMounts(fixture), []);

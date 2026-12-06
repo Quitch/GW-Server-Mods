@@ -104,31 +104,63 @@ player can be missing.
 
 ### Which mod wins a path
 
-Two server mods can ship the same file. A skirmish server takes it from the mod listed first in
-`mods.json`'s `mount_order`. An earlier probe-mod test, on labs build 124743, measured this. That
-order is ascending `priority`, because lodash 3.9.3 ignores Community Mods' `"desc"`, and equal
-priorities keep Community Mods' install order. At `/`, the engine serves the zip mounted last.
-Mounted in `mount_order`, the root therefore gave every shared path to the mod listed last, the
-opposite of a skirmish: a mod given a low priority number to override another lost only in
-Galactic War.
+Two mods can ship the same file. In a skirmish, the server mod listed first in `mods.json`'s
+`mount_order` wins it, on the server and on the client. An earlier probe-mod test, on labs build
+124743, measured this on the server. That order is ascending `priority`, because lodash 3.9.3
+ignores Community Mods' `"desc"`, and equal priorities keep Community Mods' install order. On a
+skirmish client, every server mod also beats every client mod, companions included. Among client
+mods, the one listed last in the client `mount_order` wins: the one with the highest `priority`.
+A skirmish server mounts the client zips under `/client_mods/` and never overlays them, so no
+client mod reaches it.
 
-`rootMountOrder` therefore mounts the server zips in reverse `mount_order`, so the first one wins
-as it does on a skirmish server, and then the paired client mods, which still mount last.
-`mount.state().mods` and everything else keep `mount_order`. A local server inherits the root
-mounts in the order the client made them (its log lists them as `Mounted zip file … as /`), so a
-Galactic War battle's server agrees with the client.
+A Galactic War client has two layers. Community Mods' client overlay, which the content remount
+builds from `/client_mods/mods.json`, sits above everything mounted at `/`. So every client mod
+beats every server mod there, which is the reverse of a skirmish. Below the overlay, at `/`, the
+engine serves the zip mounted last. A battle's server has only the root layer. It inherits the
+client's root mounts in the order the client made them, and its log lists them as
+`Mounted zip file … as /`. It overlays no client mods.
+
+| Shared path         | Skirmish client      | Skirmish server | Galactic War client  | Galactic War server |
+| ------------------- | -------------------- | --------------- | -------------------- | ------------------- |
+| Server v server mod | first in mount order | first           | last mounted at `/`  | last mounted at `/` |
+| Server v client mod | server mod           | server mod      | client mod           | last mounted at `/` |
+| Client v client mod | last in client order | neither loaded  | last in client order | last mounted at `/` |
+
+The Galactic War server's client mods are the paired client mods, the only ones mounted at `/`.
+
+`rootMountOrder` mounts the paired client mods first, in Community Mods' client order, and then the
+server zips in reverse `mount_order`. The root layer then follows a skirmish client's order: the
+first server mod wins, every server mod beats every companion, and the companion with the highest
+priority beats the others. `mount.state().mods` and everything else keep `mount_order`. Before
+this, the root mounted the server zips in `mount_order` and then the companions. So the
+last-listed server mod won, and every companion beat every server mod. A mod given a low priority
+number to override another lost only in Galactic War.
+
+No root mount order can reach the client overlay. A root mount made after the overlay still loses
+to it. Where a server mod and a client mod ship the same file, the Galactic War client takes the
+client mod's copy, while a skirmish takes the server mod's. The skirmish layer comes from the
+server's mod list. After a skirmish connect, `api.mods.getMounted("server")` lists the server
+mods. In a Galactic War battle it lists none, although the content remount logs
+`Mounted 5 of 9 loaded filesystem server mods`. A hand call to `api.mods.mountModFileData()` in
+a battle filled the list, and every shared path then went the way it goes in a skirmish. This mod
+does not make that call.
 
 Mounting a zip that is already mounted moves it to the end, so a batch that mounts the set again
 after it changed puts every zip back in order. The batch still starts every mount at once: in
 every run measured, the engine registered the mounts in the order they were called.
 
-Measured on build 124731, on CEF and on Coherent, with four probe zips at priorities 90 and 100.
-Before the change, `coui:/` in `gw_start` and `gw_play` and a battle's unit specs all held the
-copy of the mod listed last. After it, all three held the copy of the mod listed first, for two
-mods at different priorities and for two at the same one. The second-to-last zip mounted was
+Measured on build 124731, on CEF and on Coherent, with four probe server zips at priorities 90 and 100. Before the change, `coui:/` in `gw_start` and `gw_play` and a battle's unit specs all held
+the copy of the mod listed last. After it, all three held the copy of the mod listed first, for
+two mods at different priorities and for two at the same one. The second-to-last zip mounted was
 padded to 60 MB, and the small zip mounted after it still won the path they share. Mounting the
 last-listed zip again by hand gave it back every path it shares, and the next `mount.run` put the
 first-listed mod back in front.
+
+The client layers were measured on build 124731, on CEF, with the same four server zips and three
+client zips at priorities 90, 100 and 110. Two of the client zips were companions of a server zip,
+and one was not. Each pair of mods shared a file of its own. The reads were taken in a skirmish
+lobby and its `live_game`, and in `gw_start`, `gw_play` and a battle. The order was then checked in
+the battle server's log.
 
 A co-op viewer mounts the host's mods in its own `mount_order`. A mod's `priority` comes with its
 version, which the viewer must match for any mod it has to render, so only two mods at the same
@@ -967,4 +999,6 @@ faked; whether the engine behaves as faked is verified by loading the game.
     `remountClientMods wrapped` instead.
 12. Two server zips that ship one file at different priorities, and two at the same priority -
     `coui:/` in `gw_start` and `gw_play`, and the battle's unit spec, hold the copy of the mod
-    listed first in `coui://server_mods/mods.json`'s `mount_order`.
+    listed first in `coui://server_mods/mods.json`'s `mount_order`. The battle server's log
+    lists the paired client mods' `Mounted zip file … as /` lines first, in Community Mods'
+    client order, and then the server zips in reverse `mount_order`.
