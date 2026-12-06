@@ -158,22 +158,24 @@
     );
   }
 
+  function mountDownloaded(done) {
+    if (!done) {
+      return null;
+    }
+
+    return ns
+      .settled([
+        api.file.zip.mount("/download/" + HOST_LIST_ZIP, "/server_mods/"),
+      ])
+      .then(readModsJson);
+  }
+
   // See design.md.
   function mountHostList(list) {
     return Promise.resolve(list)
       .then(writeHostList)
       .then(downloaded)
-      .then(function (done) {
-        if (!done) {
-          return null;
-        }
-
-        return ns
-          .settled([
-            api.file.zip.mount("/download/" + HOST_LIST_ZIP, "/server_mods/"),
-          ])
-          .then(readModsJson);
-      })
+      .then(mountDownloaded)
       .then(function (served) {
         return sameOrder(served, list);
       });
@@ -273,6 +275,12 @@
       });
   }
 
+  function skipAfterRestore(entry) {
+    return restore(entry).then(function () {
+      return { skip: "the host's server mod list could not be mounted" };
+    });
+  }
+
   function prepareHostList(planned, json) {
     var list = hostList(json, planned.mods);
     var entry = generatedEntry(json);
@@ -286,13 +294,9 @@
         return false;
       })
       .then(function (served) {
-        if (served) {
-          return { expected: list.mount_order, restore: entry };
-        }
-
-        return restore(entry).then(function () {
-          return { skip: "the host's server mod list could not be mounted" };
-        });
+        return served
+          ? { expected: list.mount_order, restore: entry }
+          : skipAfterRestore(entry);
       });
   }
 
@@ -317,6 +321,18 @@
       });
   }
 
+  function readAndCall() {
+    return readModsJson().then(function (json) {
+      return call(json && json.mount_order);
+    });
+  }
+
+  function prepareAndCall(planned, gate) {
+    return prepare(planned, gate).then(function (prepared) {
+      return prepared.skip ? prepared : remountAndCall(prepared, gate);
+    });
+  }
+
   function attempt(options, gate) {
     return Promise.all([ns.manifest.load(), storeRead()]).then(function () {
       var planned = plan(options);
@@ -326,15 +342,7 @@
         return { skip: skip };
       }
 
-      if (!planned.remount) {
-        return readModsJson().then(function (json) {
-          return call(json && json.mount_order);
-        });
-      }
-
-      return prepare(planned, gate).then(function (prepared) {
-        return prepared.skip ? prepared : remountAndCall(prepared, gate);
-      });
+      return planned.remount ? prepareAndCall(planned, gate) : readAndCall();
     });
   }
 
