@@ -66,8 +66,11 @@ Consequences worth knowing:
   jQuery's methods — the shape every `api.*` call returns. Hold one pending to
   prove the code under test waits for it.
 - `fake-api.js` — `api.file.zip.mount`, `api.file.list`, `mountMemoryFiles`,
-  `unmountAllMemoryFiles`, `api.content.remount`, `api.net.startGame`, each optional
-  (`false` leaves it out) and each recorded on `api.calls`. Every one returns an
+  `unmountAllMemoryFiles`, `api.content.remount`, `api.mods.mountModFileData`,
+  `api.download.start` and `status`, `api.net.startGame`, each optional (`false`
+  leaves it out) and each recorded on `api.calls`. `api.mods.getMounted` is there
+  only when a test passes a handler for it, because a default would report every
+  layer empty. Every one returns an
   **engine promise**, as the game's does, whatever shape the option handler gave
   back. That is deliberate: a shipped file that hands one to `$.when` fails a test
   rather than silently skipping the wait.

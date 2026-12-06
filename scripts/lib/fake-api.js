@@ -35,6 +35,10 @@ function createFakeApi(options) {
     unmountAllMemoryFiles: [],
     remount: [],
     startGame: [],
+    mountModFileData: [],
+    getMounted: [],
+    downloadStart: [],
+    downloadStatus: [],
   };
 
   function record(name, handler, fallback) {
@@ -46,7 +50,7 @@ function createFakeApi(options) {
     };
   }
 
-  const api = { calls: calls, file: {}, content: {}, net: {} };
+  const api = { calls: calls, file: {}, content: {}, net: {}, mods: {} };
 
   if (opts.zipMount !== false) {
     api.file.zip = {
@@ -70,6 +74,24 @@ function createFakeApi(options) {
   }
   if (opts.remount !== false) {
     api.content.remount = record("remount", opts.remount);
+  }
+  if (opts.mountModFileData !== false) {
+    api.mods.mountModFileData = record(
+      "mountModFileData",
+      opts.mountModFileData
+    );
+  }
+  // Present only when asked for: with no answer to give, a default would
+  // report every layer empty.
+  if (opts.getMounted) {
+    api.mods.getMounted = record("getMounted", opts.getMounted);
+  }
+  if (opts.download !== false) {
+    const download = opts.download || {};
+    api.download = {
+      start: record("downloadStart", download.start, { state: "complete" }),
+      status: record("downloadStatus", download.status, { state: "complete" }),
+    };
   }
   if (opts.startGame !== false) {
     api.net.startGame = record(

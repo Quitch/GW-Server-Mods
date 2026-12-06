@@ -171,6 +171,11 @@
     }
   }
 
+  // See design.md.
+  function rootMountOrder(mods) {
+    return ns.manifest.pairedClientMods(mods).concat(mods.slice().reverse());
+  }
+
   function mountBatch(mods, key, generation) {
     if (key.length) {
       markRootBatch();
@@ -206,8 +211,7 @@
       return Promise.resolve(generation);
     }
 
-    var active = ns.manifest.serverModsToMount();
-    var mods = active.concat(ns.manifest.pairedClientMods(active));
+    var mods = rootMountOrder(ns.manifest.serverModsToMount());
 
     if (!mods.length) {
       return Promise.resolve(generation);
@@ -217,6 +221,12 @@
       .settled([captureVanillaUnits()])
       .then(function () {
         return mountRoots(mods, generation);
+      })
+      .then(function () {
+        // See design.md.
+        return ns.manifest.available()
+          ? ns.settled([CommunityModsManager.mountServerMods()])
+          : null;
       })
       .then(function () {
         return generation;
@@ -564,11 +574,7 @@
     var generation = ticket.generation;
     var roots;
 
-    return timed(
-      timing,
-      "root",
-      mountRoots(mods.concat(ns.manifest.pairedClientMods(mods)), generation)
-    )
+    return timed(timing, "root", mountRoots(rootMountOrder(mods), generation))
       .then(function (result) {
         roots = result;
 
@@ -591,11 +597,7 @@
 
     report("!LOC:Mounting server mods");
 
-    return timed(
-      timing,
-      "root",
-      mountRoots(mods.concat(ns.manifest.pairedClientMods(mods)), generation)
-    )
+    return timed(timing, "root", mountRoots(rootMountOrder(mods), generation))
       .then(function () {
         return timed(
           timing,

@@ -30,7 +30,8 @@ The three that have actually caused bugs here:
   loaded model and texture again against what is mounted at that moment. A rebuild with the
   root zips unmounted puts a shadowed path back to stock art; for a model at a new path the
   result is untested and may crash. A mount alone changes nothing already loaded. Never call
-  it during a battle.
+  it in `live_game`. `gw_lobby` and `gw_reconnect_loading` call it for a co-op viewer before
+  `live_game` loads, a rejoin included (see `docs/design.md`).
 - **A faction's art is split across its server and client mods.** Models in one, textures
   in the other. Mount only one and units render in white.
 
