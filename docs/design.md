@@ -195,7 +195,11 @@ every scene that builds a battle's unit specs:
   zips were mounted by `gw_play`'s run, after its last reset. The call alone logged `ok` there and
   the layer was empty, with the same 1110 against 1001. So on a viewer, which `gw_campaign_role`
   names in this scene, the call mounts the host's list (below), runs a content remount and only
-  then makes the call. Neither this scene nor `gw_reconnect_loading` reloads on a remount; only
+  then makes the call. With no stored host list it skips with `the host's server mods are not
+known`. A role left at `viewer` by an exit to the main menu (see The co-op guard) never reaches
+  a solo battle: `gw_play` resets it to `solo` when it loads without `gw_campaign`, and a former
+  viewer's solo battle with the role and no host list planted before that load mounted the full
+  layer. Neither this scene nor `gw_reconnect_loading` reloads on a remount; only
   `live_game` does, through `server_mod_info_updated`.
 - In `gw_reconnect_loading`, before it handles `memory_files`. A co-op player who joins a battle
   already in progress goes through that scene instead of `gw_lobby` (stock `connect_to_game.js`
@@ -207,10 +211,12 @@ every scene that builds a battle's unit specs:
   join right after PA starts nothing may have mounted the server zips, so the call mounts them
   through Community Mods first, then does what it does for a viewer in `gw_lobby`. The scene loads
   Community Mods, whose store is read after the scene's scripts run, so the call waits for that
-  read before it decides. A join while the battle was still landing (server state `landing`) went
-  from `connect_to_game` straight to `live_game`, without this scene, and its layer stayed empty.
-  Stock's own co-op handling was off on that path too: `live_game` logged `gwCoopMode=false` and
-  received no tagged specs.
+  read before it decides. A join while the battle is still landing goes from `connect_to_game`
+  straight to `live_game`, without this scene: the server sets `gw_campaign_active` on a client's
+  state only in `playing` (`server-script/states/playing.js`), not in `landing`. Measured once:
+  that client had no server mod content at all, which predates the layer. `mods.json` was not
+  mounted, `model.unitSpecs` held 209 specs against 286, `live_game` logged `gwCoopMode=false`
+  with no tagged specs, and three probe stats read the client copy or stock.
 
 `live_game` keeps the layer from `gw_lobby`. It is gone in `gw_play` after the battle, and in
 `start` after leaving Galactic War.
