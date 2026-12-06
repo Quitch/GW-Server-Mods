@@ -138,12 +138,14 @@ number to override another lost only in Galactic War.
 
 No root mount order can reach the client overlay. A root mount made after the overlay still loses
 to it. Where a server mod and a client mod ship the same file, the Galactic War client takes the
-client mod's copy, while a skirmish takes the server mod's. The skirmish layer comes from the
-server's mod list. After a skirmish connect, `api.mods.getMounted("server")` lists the server
-mods. In a Galactic War battle it lists none, although the content remount logs
-`Mounted 5 of 9 loaded filesystem server mods`. A hand call to `api.mods.mountModFileData()` in
-a battle filled the list, and every shared path then went the way it goes in a skirmish. This mod
-does not make that call.
+client mod's copy, while a skirmish takes the server mod's. After a skirmish connect,
+`api.mods.getMounted("server")` lists the server mods. In a Galactic War battle it lists none,
+although the content remount logs `Mounted 5 of 9 loaded filesystem server mods`. In one test, a
+hand call to `api.mods.mountModFileData()` in a battle's `live_game` filled the list. The four
+server-against-client paths read after it then held the server mod's copy, as in a skirmish. Not
+tested: the call in `gw_play` before the referee reads the specs, whether it survives a teardown,
+and Coherent. This mod does not make that call. With it, every server mod would also beat every
+client mod, so a server mod's copy of a stock AI file would replace a Galactic War AI mod's copy.
 
 Mounting a zip that is already mounted moves it to the end, so a batch that mounts the set again
 after it changed puts every zip back in order. The batch still starts every mount at once: in
