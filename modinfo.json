@@ -49,7 +49,15 @@
       "coui://ui/mods/com.pa.gw-server-mods/shared/mount.js",
       "coui://ui/mods/com.pa.gw-server-mods/shared/hooks.js",
       "coui://ui/mods/com.pa.gw-server-mods/shared/capability.js",
+      "coui://ui/mods/com.pa.gw-server-mods/shared/file_data.js",
       "coui://ui/mods/com.pa.gw-server-mods/gw_play/launch.js"
+    ],
+    "gw_lobby": [
+      "coui://ui/mods/com.pa.gw-server-mods/shared/promise.js",
+      "coui://ui/mods/com.pa.gw-server-mods/shared/alarm.js",
+      "coui://ui/mods/com.pa.gw-server-mods/shared/manifest.js",
+      "coui://ui/mods/com.pa.gw-server-mods/shared/file_data.js",
+      "coui://ui/mods/com.pa.gw-server-mods/gw_lobby/file_data.js"
     ],
     "live_game": [
       "coui://ui/mods/com.pa.gw-server-mods/shared/promise.js",

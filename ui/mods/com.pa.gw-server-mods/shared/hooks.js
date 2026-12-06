@@ -120,7 +120,15 @@
             function (value) {
               ns.mount.contentRegistered(generation);
 
-              return value;
+              // Only scenes that load file_data.js apply the layer.
+              // See design.md.
+              if (!ns.fileData) {
+                return value;
+              }
+
+              return ns.fileData.mount("content remount").then(function () {
+                return value;
+              });
             }
           );
         })

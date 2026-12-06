@@ -52,9 +52,10 @@ describe("modinfo scenes", () => {
   });
 
   it("load the shared modules first, in dependency order", () => {
-    const order = SHARED.concat(["shared/server_ui.js"]).map((file) =>
-      path.join(MOD_ROOT, file)
-    );
+    const order = SHARED.concat([
+      "shared/file_data.js",
+      "shared/server_ui.js",
+    ]).map((file) => path.join(MOD_ROOT, file));
     const required = SHARED.slice(0, 2).map((file) =>
       path.join(MOD_ROOT, file)
     );
@@ -93,6 +94,20 @@ describe("modinfo scenes", () => {
         "mount.js",
         "capability.js",
       ].map((file) => path.join(MOD_ROOT, "shared", file))
+    );
+  });
+
+  it("apply the server-mod file data only in gw_lobby and gw_play", () => {
+    // gw_lobby builds this client's unit specs and gw_play remounts the
+    // content on the way into a battle. The galaxy map stays without the
+    // layer, as a remount there freezes the UI. See design.md.
+    const file = path.join(MOD_ROOT, "shared", "file_data.js");
+
+    assert.deepEqual(
+      scenes.filter((scene) =>
+        sceneFiles(scene).map(couiToFsPath).includes(file)
+      ),
+      ["gw_play", "gw_lobby"]
     );
   });
 

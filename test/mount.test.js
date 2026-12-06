@@ -744,7 +744,9 @@ describe("mount.run", () => {
     await flush();
 
     assert.equal(fixture.api.calls.zipMount.length, 2);
-    assert.equal(fixture.cmm.calls.mountServerMods, 2);
+    // Each run mounts the server zips, then its content remount goes through
+    // the hooked accessor, which mounts them again first.
+    assert.equal(fixture.cmm.calls.mountServerMods, 4);
     assert.equal(fixture.ns.mount.state().generation, 2);
   });
 
@@ -1945,6 +1947,65 @@ describe("the content accessor halves", () => {
     assert.equal(await run(fixture), true);
     assert.equal(fixture.api.calls.zipMount.length, 1);
     assert.equal(fixture.api.calls.remount.length, 0);
+  });
+
+  // The rebuild builds the server-mod layer from /server_mods/, which the
+  // teardown before it has dropped. See design.md.
+  it("mounts the server zips after the roots", async () => {
+    const order = [];
+    const fixture = scene({
+      apiOptions: {
+        zipMount: () => {
+          order.push("root");
+          return resolved(true);
+        },
+      },
+      cmmOptions: {
+        serverMods: [mod()],
+        mountServerMods: () => {
+          order.push("server");
+          return resolved();
+        },
+      },
+    });
+
+    await fixture.ns.mount.beforeContentRemount();
+
+    assert.deepEqual(order, ["root", "server"]);
+  });
+
+  it("resolves with the generation when the server zips fail to mount", async () => {
+    const fixture = scene({
+      cmmOptions: {
+        serverMods: [mod()],
+        mountServerMods: () => rejected("refused"),
+      },
+    });
+
+    assert.equal(await fixture.ns.mount.beforeContentRemount(), 1);
+    assert.equal(fixture.cmm.calls.mountServerMods, 1);
+  });
+
+  it("mounts no server zips from the store Community Mods is absent from", async () => {
+    const store = [mod({ context: "server", enabled: true })];
+    const fixture = scene({
+      cmm: null,
+      stubs: {
+        ko: {
+          observableArray: () => ({
+            extend: () => ({ ready: resolved(store) }),
+          }),
+        },
+        localStorage: { installedModsDB: "1" },
+      },
+    });
+
+    await fixture.ns.manifest.load();
+
+    assert.equal(await fixture.ns.mount.beforeContentRemount(), 1);
+    assert.deepEqual(fixture.api.calls.zipMount, [
+      ["/download/com.example.server.zip", "/", false],
+    ]);
   });
 
   it("captures the base list before its first mount", async () => {

@@ -35,6 +35,7 @@ function createFakeApi(options) {
     unmountAllMemoryFiles: [],
     remount: [],
     startGame: [],
+    mountModFileData: [],
   };
 
   function record(name, handler, fallback) {
@@ -46,7 +47,7 @@ function createFakeApi(options) {
     };
   }
 
-  const api = { calls: calls, file: {}, content: {}, net: {} };
+  const api = { calls: calls, file: {}, content: {}, net: {}, mods: {} };
 
   if (opts.zipMount !== false) {
     api.file.zip = {
@@ -70,6 +71,12 @@ function createFakeApi(options) {
   }
   if (opts.remount !== false) {
     api.content.remount = record("remount", opts.remount);
+  }
+  if (opts.mountModFileData !== false) {
+    api.mods.mountModFileData = record(
+      "mountModFileData",
+      opts.mountModFileData
+    );
   }
   if (opts.startGame !== false) {
     api.net.startGame = record(
