@@ -39,22 +39,22 @@
     return Promise.resolve(ready).then(_.noop, _.noop);
   }
 
+  function call() {
+    return Promise.resolve(api.mods.mountModFileData()).then(
+      function () {
+        return { outcome: "ok" };
+      },
+      function () {
+        return { outcome: "failed" };
+      }
+    );
+  }
+
   function attempt() {
     return Promise.all([ns.manifest.load(), storeRead()]).then(function () {
       var skip = skipReason();
 
-      if (skip) {
-        return { skip: skip };
-      }
-
-      return Promise.resolve(api.mods.mountModFileData()).then(
-        function () {
-          return { outcome: "ok" };
-        },
-        function () {
-          return { outcome: "failed" };
-        }
-      );
+      return skip ? { skip: skip } : call();
     });
   }
 
@@ -148,7 +148,7 @@
       held = { self: this, args: arguments };
     };
 
-    mounted.then(function () {
+    function release() {
       ready = true;
 
       if (held) {
@@ -158,7 +158,9 @@
           report(e);
         }
       }
-    });
+    }
+
+    mounted.then(release, release);
   }
 
   ns.fileData = {
