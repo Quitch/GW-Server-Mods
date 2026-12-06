@@ -682,8 +682,10 @@ those assets without them: stock art for a shadowed path. What a re-resolved mod
 its path does not exist at all was not tested; a missing unit model has crashed the client
 before.
 
-It must **not** run during a battle: it blanks the scene, and the models are already
-loaded by then. Zip mounts themselves survive a remount - that was checked directly,
+It must **not** run in `live_game`: it blanks the scene, and the models are already
+loaded by then. `gw_lobby` and `gw_reconnect_loading` run one for a co-op viewer before
+`live_game` loads, also on a rejoin while the battle runs (see The server-mod layer); the
+rejoin measured there went on to the battle. Zip mounts themselves survive a remount - that was checked directly,
 before and after.
 
 Nothing holds the mounts in `live_game` or `gw_lobby`. Neither scene has Community Mods,
