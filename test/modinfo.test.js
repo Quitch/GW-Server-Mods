@@ -97,17 +97,16 @@ describe("modinfo scenes", () => {
     );
   });
 
-  it("apply the server-mod file data only in gw_lobby and gw_play", () => {
-    // gw_lobby builds this client's unit specs and gw_play remounts the
-    // content on the way into a battle. The galaxy map stays without the
-    // layer, as a remount there freezes the UI. See design.md.
+  it("apply the server-mod file data only where a battle's specs are built", () => {
+    // gw_play's referee builds the server's, and gw_lobby and
+    // gw_reconnect_loading this client's. See design.md.
     const file = path.join(MOD_ROOT, "shared", "file_data.js");
 
     assert.deepEqual(
       scenes.filter((scene) =>
         sceneFiles(scene).map(couiToFsPath).includes(file)
       ),
-      ["gw_play", "gw_lobby"]
+      ["gw_play", "gw_lobby", "gw_reconnect_loading"]
     );
   });
 

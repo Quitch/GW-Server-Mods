@@ -59,6 +59,13 @@
       "coui://ui/mods/com.pa.gw-server-mods/shared/file_data.js",
       "coui://ui/mods/com.pa.gw-server-mods/gw_lobby/file_data.js"
     ],
+    "gw_reconnect_loading": [
+      "coui://ui/mods/com.pa.gw-server-mods/shared/promise.js",
+      "coui://ui/mods/com.pa.gw-server-mods/shared/alarm.js",
+      "coui://ui/mods/com.pa.gw-server-mods/shared/manifest.js",
+      "coui://ui/mods/com.pa.gw-server-mods/shared/file_data.js",
+      "coui://ui/mods/com.pa.gw-server-mods/gw_reconnect_loading/file_data.js"
+    ],
     "live_game": [
       "coui://ui/mods/com.pa.gw-server-mods/shared/promise.js",
       "coui://ui/mods/com.pa.gw-server-mods/shared/alarm.js",

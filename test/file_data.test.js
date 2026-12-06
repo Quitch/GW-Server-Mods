@@ -99,20 +99,47 @@ describe("fileData.mount", () => {
     assert.equal(fixture.api.calls.mountModFileData.length, 1);
   });
 
+  // Community Mods' store is read after the scene's scripts run; before it is,
+  // the manager lists no server mods.
+  it("waits for Community Mods' store before it decides", async () => {
+    const store = Deferred();
+    const fixture = scene({
+      cmmOptions: { serverMods: [mod()], installedReady: store.promise() },
+    });
+    let decided = false;
+
+    fixture.ns.fileData.mount("gw_reconnect_loading").then(() => {
+      decided = true;
+    });
+    await flush();
+
+    assert.equal(decided, false);
+
+    store.reject("missing");
+    await flush();
+
+    assert.equal(decided, true);
+    assert.equal(fixture.api.calls.mountModFileData.length, 1);
+  });
+
+  // Only connect_to_game writes that key, so in gw_play it is the one the
+  // battle before left, a skirmish's included.
+  it("mounts whatever the last connect marked", async () => {
+    const fixture = scene({
+      stubs: {
+        localStorage: fakeSessionStorage({
+          gw_server_mods_not_gw_battle: "true",
+        }),
+      },
+    });
+
+    assert.equal(await fixture.ns.fileData.mount("gw_play"), true);
+  });
+
   for (const [reason, options] of [
     [
       "mountModFileData unavailable",
       { apiOptions: { mountModFileData: false } },
-    ],
-    [
-      "not a Galactic War battle",
-      {
-        stubs: {
-          localStorage: fakeSessionStorage({
-            gw_server_mods_not_gw_battle: "true",
-          }),
-        },
-      },
     ],
     ["no server mods", { cmmOptions: { serverMods: [] } }],
   ]) {
@@ -258,6 +285,31 @@ describe("fileData.mount", () => {
     assert.equal(
       logged(fixture, "server mod file data mounted").outcome,
       "timeout"
+    );
+  });
+
+  it("logs a call that settles after the cap", async () => {
+    const timers = fakeTimers();
+    const late = Deferred();
+    const fixture = scene({
+      apiOptions: { mountModFileData: () => late.promise() },
+      stubs: {
+        setTimeout: timers.setTimeout,
+        clearTimeout: timers.clearTimeout,
+      },
+    });
+
+    const result = fixture.ns.fileData.mount("gw_lobby");
+    await flush();
+    timers.pending[0].fn();
+    assert.equal(await result, false);
+
+    late.resolve();
+    await flush();
+
+    assert.deepEqual(
+      logged(fixture, "server mod file data settled after the cap"),
+      { where: "gw_lobby", outcome: "ok" }
     );
   });
 
@@ -417,5 +469,46 @@ describe("the gw_lobby wait", () => {
     await flush();
 
     assert.match(fixture.console.lines.error[0], /bad payload/);
+  });
+});
+
+describe("the gw_reconnect_loading wait", () => {
+  it("logs and keeps the stock handler when the shared modules did not load", () => {
+    const own = () => {};
+    const handlers = { memory_files: own };
+    const ctx = createContext({ handlers: handlers });
+
+    loadFile(ctx, "gw_reconnect_loading/file_data.js");
+
+    assert.match(ctx.console.lines.error[0], /^\[GW-SM\] TypeError/);
+    assert.equal(handlers.memory_files, own);
+  });
+
+  it("holds the memory files until the layer is mounted", async () => {
+    const mounting = Deferred();
+    const received = [];
+    const handlers = {
+      memory_files: (msg) => {
+        received.push(msg);
+      },
+    };
+    const fixture = scene({
+      apiOptions: { mountModFileData: () => mounting.promise() },
+      stubs: { handlers: handlers },
+    });
+    loadFile(fixture.ctx, "gw_reconnect_loading/file_data.js");
+
+    handlers.memory_files({ files: {} });
+    await flush();
+    assert.deepEqual(received, []);
+
+    mounting.resolve();
+    await flush();
+
+    assert.deepEqual(received, [{ files: {} }]);
+    assert.equal(
+      logged(fixture, "server mod file data mounted").where,
+      "gw_reconnect_loading"
+    );
   });
 });

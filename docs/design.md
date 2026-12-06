@@ -174,8 +174,8 @@ battle without the call it lists none.
 
 The layer lasts until the next content remount or the connect's `Resetting game state`, and both
 drop it. The zips survive both, and after the connect the call on its own puts the layer back.
-Mounting the server zips again after the call keeps it. `shared/file_data.js` makes the call in two
-places:
+Mounting the server zips again after the call keeps it. `shared/file_data.js` makes the call in
+every scene that builds a battle's unit specs:
 
 - In `gw_play`, after every content remount that goes through the hooked accessor (see The content
   catalogue). The referee's teardowns each run one, and the referee then generates the battle's
@@ -187,14 +187,22 @@ places:
   then mounts them over the server's files. Without the layer there, the client's specs hold the
   client mod's copy while the server sims the server mod's: with the call in `gw_play` alone, a
   probe stat read 1110 in the client's `model.unitSpecs` and 1001 in the spec the server cooked.
-  `gw_lobby/file_data.js` holds the handler until the call settles and then passes it the latest
-  config. The lobby asks for the config every second for 120 s, so the 15 s cap leaves it time.
+  `fileData.hold` keeps the handler until the call settles and then passes it the latest config.
+  The lobby asks for the config every second for 120 s, so the 15 s cap leaves it time.
+- In `gw_reconnect_loading`, before it handles `memory_files`. A co-op player who joins a battle
+  already in progress goes through that scene instead of `gw_lobby` (stock `connect_to_game.js`
+  sends a connect there when the server reports `gw_campaign_active`), and it builds this
+  client's specs the same way. Solo Galactic War has no reconnect: `start` refuses one.
+  The scene loads Community Mods, whose store is read after the scene's scripts run, so the call
+  waits for that read before it decides. Not tested in game.
 
 `live_game` keeps the layer from `gw_lobby`. It is gone in `gw_play` after the battle, and in
 `start` after leaving Galactic War.
 
-The map in `gw_start` and `gw_play` stays without the layer, so there a client mod's copy of a path
-that a server mod also ships still wins. The layer needs a content remount, and a remount on the map
+The map in `gw_start` and `gw_play` stays without the layer until a launch's first teardown, so
+there a client mod's copy of a path that a server mod also ships still wins. A launch that stops
+after a teardown, such as a co-op launch that stock aborts when it cannot build a clean shared
+referee, leaves the layer on the map until `gw_play` loads again. The layer needs a content remount, and a remount on the map
 freezes the UI for seconds (see The content catalogue). What the map reads through `coui:` is
 portraits, card art and icons.
 
@@ -206,8 +214,14 @@ mod and a client mod both ship, the viewer's specs disagree with the server's, a
 alone measurement above. Neither path was tested in game.
 
 The call never rejects and never holds a battle. It is capped at 15 s, counted from before the
-installed-mods read that `gw_lobby` makes without Community Mods, and the log records each outcome: `server mod file data mounted` with `ok`, `failed` or `timeout`, or
-`server mod file data not mounted: <reason>`.
+installed-mods reads it waits on, and the log records each outcome: `server mod file data mounted`
+with `ok`, `failed` or `timeout`, or `server mod file data not mounted: <reason>`. A call that
+settles after the cap is logged as `server mod file data settled after the cap`: the specs read
+before it landed hold the client mod's copy. The call took 12 to 257 ms in every run measured.
+
+The call does not check the `connect_to_game` record of whether the battle is a Galactic War one:
+in `gw_play` that record is the one the last connect left, a skirmish's included, and every scene
+that makes the call is a Galactic War one.
 
 With the layer, every server mod beats every client mod in a battle, as in a skirmish, GWO
 included. Exiles' copy of `pa/ai/platoon_templates/platoon_templates.json` replaced GWO's copy in
@@ -219,7 +233,7 @@ a battle's `live_game`, every pair of probe mods read as a skirmish client reads
 `model.unitSpecs` held the same probe stat as the spec the server cooked. A second battle after a
 surrender read the same. With the real mods, 528 of the 530 unit specs that carry a cost or a
 health held the same values in `model.unitSpecs` as in the server's config; the other two differed
-by float rounding. The call took 12 to 257 ms. Hiring to connect took 6.2 s against 5.9 s
+by float rounding. Hiring to connect took 6.2 s against 5.9 s
 and 7.6 s without the layer with the probes, and 18.0 s against 17.7 s with the real mods. Connect
 to `live_game` with the real mods took 14.8 s against 13.9 s.
 
@@ -1070,3 +1084,6 @@ faked; whether the engine behaves as faked is verified by loading the game.
     cooked agree on a stat both mods set, and the log has `server mod file data mounted` with
     `"outcome":"ok"` for `gw_lobby` and for each `content remount` in `gw_play`. After leaving
     Galactic War, `api.mods.getMounted("server")` is empty in `start`.
+14. In co-op, a viewer that leaves a battle and joins it again - the log has
+    `server mod file data mounted` for `gw_reconnect_loading`, and the file from item 13 holds the
+    server mod's copy again.

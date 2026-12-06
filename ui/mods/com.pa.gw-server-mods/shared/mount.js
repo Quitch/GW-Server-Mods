@@ -223,8 +223,7 @@
         return mountRoots(mods, generation);
       })
       .then(function () {
-        // The rebuild reads /server_mods/ for the server-mod layer, and a
-        // teardown has dropped those mounts too. See design.md.
+        // See design.md.
         return ns.manifest.available()
           ? ns.settled([CommunityModsManager.mountServerMods()])
           : null;
