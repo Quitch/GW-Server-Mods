@@ -207,9 +207,9 @@ every scene that builds a battle's unit specs:
 The map in `gw_start` and `gw_play` stays without the layer until a launch's first teardown, so
 there a client mod's copy of a path that a server mod also ships still wins. A launch that stops
 after a teardown, such as a co-op launch that stock aborts when it cannot build a clean shared
-referee, leaves the layer on the map until `gw_play` loads again. The layer needs a content remount, and a remount on the map
-freezes the UI for seconds (see The content catalogue). What the map reads through `coui:` is
-portraits, card art and icons.
+referee, leaves the layer on the map until `gw_play` loads again. The layer needs a content
+remount, and a remount on the map freezes the UI for seconds (see The content catalogue). What the
+map reads through `coui:` is portraits, card art and icons.
 
 A co-op viewer that runs a server mod the host does not skips the call and keeps the client
 overlay's order. The layer is every server mod mounted under `/server_mods/`, not the host's set, so
