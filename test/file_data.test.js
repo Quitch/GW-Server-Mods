@@ -340,7 +340,7 @@ describe("fileData.mount", () => {
       },
     });
 
-    it("does not mount when it runs a server mod the host does not", async () => {
+    it("does not mount when it runs a server mod the host does not list", async () => {
       const fixture = scene(viewer(["com.a"]));
 
       assert.equal(await fixture.ns.fileData.mount("gw_lobby"), false);
@@ -348,7 +348,7 @@ describe("fileData.mount", () => {
       assert.deepEqual(
         logged(
           fixture,
-          "server mod file data not mounted: server mods the host does not run are active"
+          "server mod file data not mounted: server mods the host does not list are active"
         ),
         { where: "gw_lobby" }
       );

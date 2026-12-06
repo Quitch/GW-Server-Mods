@@ -49,7 +49,7 @@
 
     // See design.md.
     if (!planned.remount && planned.mods.length !== planned.active.length) {
-      return "server mods the host does not run are active";
+      return "server mods the host does not list are active";
     }
 
     return null;

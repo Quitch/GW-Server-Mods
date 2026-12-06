@@ -240,7 +240,7 @@ server mod the host does not would get it in its layer, on that client alone. In
 `gw_reconnect_loading` the call therefore loads the host's list instead:
 
 1. It reads Community Mods' list from `coui://server_mods/mods.json` and keeps the entries of the
-   mods the host runs: those the stored host list names, and those that declare `galacticWarMod`,
+   mods the host lists: those the stored host list names, and those that declare `galacticWarMod`,
    which the guard has already matched. When every server mod the viewer runs is kept, it loads
    Community Mods' list unchanged and skips to step 4.
 2. It writes the kept list as the only file of a zip, with JSZip, and saves it to
@@ -268,7 +268,17 @@ Where it cannot do this, the call skips and the viewer keeps the client overlay'
 `community-mods-server` entry, and `the host's server mod list could not be mounted` when the zip
 cannot be written, saved within 5 s, mounted or read back. Elsewhere, as after a content remount
 in `gw_play`, there is no remount to load a list, and a viewer that runs a server mod the host does
-not skips with `server mods the host does not run are active`.
+not list skips with `server mods the host does not list are active`.
+
+The stored host list is the one the co-op guard matches, so it leaves out every server mod the host
+classifies as not client-relevant (see Which server mods have to match): Queller AI, for example.
+A viewer that runs such a mod counts it as one the host does not list, even when the host runs it.
+In `gw_lobby` and `gw_reconnect_loading` that viewer takes steps 2, 3 and 5 in every battle, and
+its layer leaves the mod out. In `gw_play` it skips. No spec changes, because a client reads no AI
+file; the cost is the zip round trip. This is kept on purpose. Counting those mods as shared cannot
+tell a mod the host runs from one it does not, and a viewer whose AI mod the host does not run
+would then load Community Mods' list unchanged, `community-mods-server` and any scene scripts that
+mod ships included. Telling the two apart needs the host to publish its full server mod list.
 
 The call never rejects. It is capped at 15 s, counted from before the installed-mods reads it
 waits on, until a viewer's content remount starts. A cap that fires before then starts nothing
