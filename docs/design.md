@@ -216,7 +216,9 @@ known`. A role left at `viewer` by an exit to the main menu (see The co-op guard
   state only in `playing` (`server-script/states/playing.js`), not in `landing`. Measured once:
   that client had no server mod content at all, which predates the layer. `mods.json` was not
   mounted, `model.unitSpecs` held 209 specs against 286, `live_game` logged `gwCoopMode=false`
-  with no tagged specs, and three probe stats read the client copy or stock.
+  with no tagged specs, and three probe stats read the client copy or stock. Left as is by
+  decision: the layer alone would not make that client correct, and a remount in `live_game`
+  reloads the page.
 
 `live_game` keeps the layer from `gw_lobby`. It is gone in `gw_play` after the battle, and in
 `start` after leaving Galactic War.
