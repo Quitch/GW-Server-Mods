@@ -105,11 +105,12 @@ player can be missing.
 ### Which mod wins a path
 
 Two server mods can ship the same file. A skirmish server takes it from the mod listed first in
-`mods.json`'s `mount_order` (measured on build 124743 with probe mods). That order is ascending
-`priority`, because lodash 3.9.3 ignores Community Mods' `"desc"`, and equal priorities keep
-Community Mods' install order. At `/`, the engine serves the zip mounted last. Mounted in
-`mount_order`, the root therefore gave every shared path to the mod listed last, the opposite of
-a skirmish: a mod given a low priority number to override another lost only in Galactic War.
+`mods.json`'s `mount_order`. An earlier probe-mod test, on labs build 124743, measured this. That
+order is ascending `priority`, because lodash 3.9.3 ignores Community Mods' `"desc"`, and equal
+priorities keep Community Mods' install order. At `/`, the engine serves the zip mounted last.
+Mounted in `mount_order`, the root therefore gave every shared path to the mod listed last, the
+opposite of a skirmish: a mod given a low priority number to override another lost only in
+Galactic War.
 
 `rootMountOrder` therefore mounts the server zips in reverse `mount_order`, so the first one wins
 as it does on a skirmish server, and then the paired client mods, which still mount last.
@@ -117,13 +118,21 @@ as it does on a skirmish server, and then the paired client mods, which still mo
 mounts in the order the client made them (its log lists them as `Mounted zip file … as /`), so a
 Galactic War battle's server agrees with the client.
 
-The batch still starts every mount at once: in every run measured, the engine registered the
-mounts in the order they were called. Measured on build 124731 (CEF) with four probe zips at
-priorities 90 and 100: before the change, `coui:/` in `gw_start` and `gw_play` and a battle's
-unit specs all held the copy of the mod listed last; after it, all three held the copy of the
-mod listed first, for two mods at different priorities and for two at the same one. The
-second-to-last zip mounted was padded to 60 MB, and the small zip mounted after it still won the
-path they share.
+Mounting a zip that is already mounted moves it to the end, so a batch that mounts the set again
+after it changed puts every zip back in order. The batch still starts every mount at once: in
+every run measured, the engine registered the mounts in the order they were called.
+
+Measured on build 124731, on CEF and on Coherent, with four probe zips at priorities 90 and 100.
+Before the change, `coui:/` in `gw_start` and `gw_play` and a battle's unit specs all held the
+copy of the mod listed last. After it, all three held the copy of the mod listed first, for two
+mods at different priorities and for two at the same one. The second-to-last zip mounted was
+padded to 60 MB, and the small zip mounted after it still won the path they share. Mounting the
+last-listed zip again by hand gave it back every path it shares, and the next `mount.run` put the
+first-listed mod back in front.
+
+A co-op viewer mounts the host's mods in its own `mount_order`. A mod's `priority` comes with its
+version, which the viewer must match for any mod it has to render, so only two mods at the same
+priority can order differently there: by each machine's install order.
 
 ### More than one faction
 

@@ -171,8 +171,7 @@
     }
   }
 
-  // The engine serves the zip mounted at "/" last, and the server the first
-  // mod in its mount order, so the server mods mount in reverse. See design.md.
+  // See design.md.
   function rootMountOrder(mods) {
     return mods.slice().reverse().concat(ns.manifest.pairedClientMods(mods));
   }
