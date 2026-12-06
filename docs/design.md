@@ -197,9 +197,10 @@ every scene that builds a battle's unit specs:
   so here the call takes the stored host list (see The co-op guard) as the viewer's filter, and
   skips with `the host's server mods are not known` when none is stored. The layer is only as
   full as the server zips under `/server_mods/`: on a join right after PA starts, nothing may have
-  mounted them, and the call then adds nothing. The scene loads Community Mods, whose store is read
-  after the scene's scripts run, so the call waits for that read before it decides. Not tested in
-  game.
+  mounted them, and the call then adds nothing. That client's specs then hold the client mod's copy
+  of a path that a server mod also ships, while the server sims the server mod's copy, as in the
+  `gw_play` alone measurement above. The scene loads Community Mods, whose store is read after the
+  scene's scripts run, so the call waits for that read before it decides. Not tested in game.
 
 `live_game` keeps the layer from `gw_lobby`. It is gone in `gw_play` after the battle, and in
 `start` after leaving Galactic War.
