@@ -313,6 +313,30 @@ describe("fileData.mount", () => {
     );
   });
 
+  it("logs a call that fails after the cap", async () => {
+    const timers = fakeTimers();
+    const fixture = scene({
+      stubs: {
+        setTimeout: timers.setTimeout,
+        clearTimeout: timers.clearTimeout,
+      },
+    });
+    const reading = Deferred();
+    fixture.ns.manifest.load = () => reading.promise();
+
+    const result = fixture.ns.fileData.mount("gw_lobby");
+    timers.pending[0].fn();
+    assert.equal(await result, false);
+
+    reading.reject(new Error("store gone"));
+    await flush();
+
+    assert.deepEqual(
+      logged(fixture, "server mod file data settled after the cap"),
+      { where: "gw_lobby", outcome: "failed", error: "Error: store gone" }
+    );
+  });
+
   it("never rejects, whatever fails before the call", async () => {
     const fixture = scene();
     fixture.ns.manifest.load = () => Promise.reject(new Error("store gone"));
@@ -494,7 +518,12 @@ describe("the gw_reconnect_loading wait", () => {
     };
     const fixture = scene({
       apiOptions: { mountModFileData: () => mounting.promise() },
-      stubs: { handlers: handlers },
+      stubs: {
+        handlers: handlers,
+        localStorage: fakeSessionStorage({
+          [HOST]: JSON.stringify(["com.example.server"]),
+        }),
+      },
     });
     loadFile(fixture.ctx, "gw_reconnect_loading/file_data.js");
 
@@ -511,4 +540,34 @@ describe("the gw_reconnect_loading wait", () => {
       "gw_reconnect_loading"
     );
   });
+
+  // Stock sets gw_campaign_role only in the scenes after this one on a join,
+  // so the stored host list stands in for it.
+  for (const [reason, hostMods] of [
+    ["the host's server mods are not known", null],
+    ["server mods the host does not run are active", ["com.other"]],
+  ]) {
+    it("does not mount for a viewer and says why: " + reason, async () => {
+      const handlers = { memory_files: () => {} };
+      const fixture = scene({
+        cmmOptions: {
+          serverMods: [mod(), mod({ identifier: "com.other" })],
+        },
+        stubs: {
+          handlers: handlers,
+          localStorage: fakeSessionStorage(
+            hostMods ? { [HOST]: JSON.stringify(hostMods) } : {}
+          ),
+        },
+      });
+      loadFile(fixture.ctx, "gw_reconnect_loading/file_data.js");
+      await flush();
+
+      assert.equal(fixture.api.calls.mountModFileData.length, 0);
+      assert.deepEqual(
+        logged(fixture, "server mod file data not mounted: " + reason),
+        { where: "gw_reconnect_loading" }
+      );
+    });
+  }
 });

@@ -192,9 +192,14 @@ every scene that builds a battle's unit specs:
 - In `gw_reconnect_loading`, before it handles `memory_files`. A co-op player who joins a battle
   already in progress goes through that scene instead of `gw_lobby` (stock `connect_to_game.js`
   sends a connect there when the server reports `gw_campaign_active`), and it builds this
-  client's specs the same way. Solo Galactic War has no reconnect: `start` refuses one.
-  The scene loads Community Mods, whose store is read after the scene's scripts run, so the call
-  waits for that read before it decides. Not tested in game.
+  client's specs the same way. Solo Galactic War has no reconnect: `start` refuses one. So only a
+  co-op viewer reaches this scene, but stock sets `gw_campaign_role` only in the scenes after it,
+  so here the call takes the stored host list (see The co-op guard) as the viewer's filter, and
+  skips with `the host's server mods are not known` when none is stored. The layer is only as
+  full as the server zips under `/server_mods/`: on a join right after PA starts, nothing may have
+  mounted them, and the call then adds nothing. The scene loads Community Mods, whose store is read
+  after the scene's scripts run, so the call waits for that read before it decides. Not tested in
+  game.
 
 `live_game` keeps the layer from `gw_lobby`. It is gone in `gw_play` after the battle, and in
 `start` after leaving Galactic War.
@@ -216,7 +221,7 @@ alone measurement above. Neither path was tested in game.
 The call never rejects and never holds a battle. It is capped at 15 s, counted from before the
 installed-mods reads it waits on, and the log records each outcome: `server mod file data mounted`
 with `ok`, `failed` or `timeout`, or `server mod file data not mounted: <reason>`. A call that
-settles after the cap is logged as `server mod file data settled after the cap`: the specs read
+settles after the cap, or fails after it, is logged as `server mod file data settled after the cap`: the specs read
 before it landed hold the client mod's copy. The call took 12 to 257 ms in every run measured.
 
 The call does not check the `connect_to_game` record of whether the battle is a Galactic War one:

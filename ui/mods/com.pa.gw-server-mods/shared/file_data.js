@@ -9,19 +9,35 @@
   // See design.md.
   var CAP_MS = 15000;
 
-  function skipReason() {
+  // See design.md.
+  function hostShared(active, viewer) {
+    if (!viewer) {
+      return ns.manifest.serverModsToMount();
+    }
+
+    var host = ns.manifest.hostServerMods();
+
+    return host ? _.filter(active, ns.manifest.sharedWith(host)) : null;
+  }
+
+  function skipReason(viewer) {
     if (!api.mods || !_.isFunction(api.mods.mountModFileData)) {
       return "mountModFileData unavailable";
     }
 
-    var mods = ns.manifest.serverModsToMount();
+    var active = ns.manifest.activeServerMods();
+    var mods = hostShared(active, viewer);
+
+    if (!mods) {
+      return "the host's server mods are not known";
+    }
 
     if (!mods.length) {
       return "no server mods";
     }
 
     // See design.md.
-    if (mods.length !== ns.manifest.activeServerMods().length) {
+    if (mods.length !== active.length) {
       return "server mods the host does not run are active";
     }
 
@@ -50,9 +66,9 @@
     );
   }
 
-  function attempt() {
+  function attempt(viewer) {
     return Promise.all([ns.manifest.load(), storeRead()]).then(function () {
-      var skip = skipReason();
+      var skip = skipReason(viewer);
 
       return skip ? { skip: skip } : call();
     });
@@ -81,6 +97,15 @@
           resolve(result);
         },
         function (error) {
+          if (timedOut) {
+            ns.log("server mod file data settled after the cap", {
+              where: where,
+              outcome: "failed",
+              error: String(error),
+            });
+            return;
+          }
+
           clearTimeout(timer);
           reject(error);
         }
@@ -89,10 +114,11 @@
   }
 
   // See design.md.
-  function mount(where) {
+  function mount(where, options) {
     var started = Date.now();
+    var viewer = !!(options && options.viewer);
 
-    return capped(attempt(), where)
+    return capped(attempt(viewer), where)
       .then(function (result) {
         if (result.skip) {
           ns.log("server mod file data not mounted: " + result.skip, {
@@ -125,7 +151,7 @@
   }
 
   // See design.md.
-  function hold(name, where) {
+  function hold(name, where, options) {
     var handlers = root.handlers;
 
     if (!handlers || !_.isFunction(handlers[name])) {
@@ -138,7 +164,7 @@
     var held = null;
     // Started before the handler is replaced, so a failure here leaves the
     // stock handler in place.
-    var mounted = mount(where);
+    var mounted = mount(where, options);
 
     handlers[name] = function () {
       if (ready) {

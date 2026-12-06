@@ -545,6 +545,7 @@
     activeServerMods: activeServerMods,
     serverModsToMount: serverModsToMount,
     viewingHost: viewingHost,
+    hostServerMods: hostMods,
     forgetHost: forgetHost,
     serverModInfo: serverModInfo,
     scenes: scenes,
