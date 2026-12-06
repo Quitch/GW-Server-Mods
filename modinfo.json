@@ -4,9 +4,9 @@
   "display_name": "Galactic War Server Mods",
   "description": "Mounts your active server mods for Galactic War battles, which the base game skips. In co-op the host is the source of truth: a viewer missing a server mod the host is running is told which one and why, before the battle starts.",
   "author": "Quitch",
-  "version": "1.6.2",
-  "build": "124739",
-  "date": "2026-11-28",
+  "version": "1.6.3",
+  "build": "124748",
+  "date": "2026-12-06",
   "signature": " ",
   "forum": "https://steamcommunity.com/app/386070/discussions/0/587310164511795299/",
   "category": ["titans", "classic", "gw", "fix", "gameplay"],
@@ -49,7 +49,22 @@
       "coui://ui/mods/com.pa.gw-server-mods/shared/mount.js",
       "coui://ui/mods/com.pa.gw-server-mods/shared/hooks.js",
       "coui://ui/mods/com.pa.gw-server-mods/shared/capability.js",
+      "coui://ui/mods/com.pa.gw-server-mods/shared/file_data.js",
       "coui://ui/mods/com.pa.gw-server-mods/gw_play/launch.js"
+    ],
+    "gw_lobby": [
+      "coui://ui/mods/com.pa.gw-server-mods/shared/promise.js",
+      "coui://ui/mods/com.pa.gw-server-mods/shared/alarm.js",
+      "coui://ui/mods/com.pa.gw-server-mods/shared/manifest.js",
+      "coui://ui/mods/com.pa.gw-server-mods/shared/file_data.js",
+      "coui://ui/mods/com.pa.gw-server-mods/gw_lobby/file_data.js"
+    ],
+    "gw_reconnect_loading": [
+      "coui://ui/mods/com.pa.gw-server-mods/shared/promise.js",
+      "coui://ui/mods/com.pa.gw-server-mods/shared/alarm.js",
+      "coui://ui/mods/com.pa.gw-server-mods/shared/manifest.js",
+      "coui://ui/mods/com.pa.gw-server-mods/shared/file_data.js",
+      "coui://ui/mods/com.pa.gw-server-mods/gw_reconnect_loading/file_data.js"
     ],
     "live_game": [
       "coui://ui/mods/com.pa.gw-server-mods/shared/promise.js",

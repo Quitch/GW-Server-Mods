@@ -390,8 +390,78 @@ describe("mount.run", () => {
 
     assert.deepEqual(
       fixture.api.calls.zipMount.map((call) => call[0]),
-      ["/download/com.example.server.zip", "/download/client.zip"]
+      ["/download/client.zip", "/download/com.example.server.zip"]
     );
+  });
+
+  // See design.md.
+  describe("root-mounts the companions in client order, then the server mods in reverse mount order", () => {
+    function orderedScene() {
+      return scene({
+        cmmOptions: {
+          serverMods: [
+            mod({
+              identifier: "com.first",
+              installedPath: "/first.zip",
+              companions: ["com.first-client"],
+            }),
+            mod({
+              identifier: "com.second",
+              installedPath: "/second.zip",
+              companions: ["com.second-client"],
+            }),
+            mod({ identifier: "com.third", installedPath: "/third.zip" }),
+          ],
+          clientMods: [
+            mod({
+              identifier: "com.second-client",
+              installedPath: "/second-client.zip",
+            }),
+            mod({
+              identifier: "com.first-client",
+              installedPath: "/first-client.zip",
+            }),
+          ],
+        },
+      });
+    }
+
+    const entries = {
+      "for a battle": (fixture) => run(fixture),
+      "for a root-only run": (fixture) => run(fixture, { rootOnly: true }),
+      "inside a teardown's rebuild": (fixture) =>
+        fixture.ns.mount.beforeContentRemount(),
+    };
+
+    for (const [name, enter] of Object.entries(entries)) {
+      it(name, async () => {
+        const fixture = orderedScene();
+
+        await enter(fixture);
+
+        assert.deepEqual(
+          fixture.api.calls.zipMount.map((call) => call[0]),
+          [
+            "/second-client.zip",
+            "/first-client.zip",
+            "/third.zip",
+            "/second.zip",
+            "/first.zip",
+          ]
+        );
+      });
+    }
+
+    it("and keeps the mount order everywhere else", async () => {
+      const fixture = orderedScene();
+
+      await run(fixture);
+
+      assert.deepEqual(
+        fixture.ns.mount.state().mods.map((m) => m.identifier),
+        ["com.first", "com.second", "com.third"]
+      );
+    });
   });
 
   // The host's server runs only the mods it published, so a viewer's extra
@@ -674,7 +744,9 @@ describe("mount.run", () => {
     await flush();
 
     assert.equal(fixture.api.calls.zipMount.length, 2);
-    assert.equal(fixture.cmm.calls.mountServerMods, 2);
+    // Each run mounts the server zips, then its content remount goes through
+    // the hooked accessor, which mounts them again first.
+    assert.equal(fixture.cmm.calls.mountServerMods, 4);
     assert.equal(fixture.ns.mount.state().generation, 2);
   });
 
@@ -1376,8 +1448,8 @@ describe("mount.run rootOnly", () => {
     assert.equal(await run(fixture, { rootOnly: true }), true);
 
     assert.deepEqual(fixture.api.calls.zipMount, [
-      ["/download/com.example.server.zip", "/", false],
       ["/download/com.faction-client.zip", "/", false],
+      ["/download/com.example.server.zip", "/", false],
     ]);
     assert.equal(fixture.api.calls.remount.length, 1);
     assert.deepEqual(unitListMounts(fixture), []);
@@ -1560,8 +1632,8 @@ describe("the root mount generation", () => {
       fixture.api.calls.zipMount.map((call) => call[0]),
       [
         "/download/com.example.server.zip",
-        "/download/com.example.server.zip",
         "/download/com.example.second.zip",
+        "/download/com.example.server.zip",
       ]
     );
     assert.equal(fixture.api.calls.remount.length, 2);
@@ -1875,6 +1947,65 @@ describe("the content accessor halves", () => {
     assert.equal(await run(fixture), true);
     assert.equal(fixture.api.calls.zipMount.length, 1);
     assert.equal(fixture.api.calls.remount.length, 0);
+  });
+
+  // The rebuild builds the server-mod layer from /server_mods/, which the
+  // teardown before it has dropped. See design.md.
+  it("mounts the server zips after the roots", async () => {
+    const order = [];
+    const fixture = scene({
+      apiOptions: {
+        zipMount: () => {
+          order.push("root");
+          return resolved(true);
+        },
+      },
+      cmmOptions: {
+        serverMods: [mod()],
+        mountServerMods: () => {
+          order.push("server");
+          return resolved();
+        },
+      },
+    });
+
+    await fixture.ns.mount.beforeContentRemount();
+
+    assert.deepEqual(order, ["root", "server"]);
+  });
+
+  it("resolves with the generation when the server zips fail to mount", async () => {
+    const fixture = scene({
+      cmmOptions: {
+        serverMods: [mod()],
+        mountServerMods: () => rejected("refused"),
+      },
+    });
+
+    assert.equal(await fixture.ns.mount.beforeContentRemount(), 1);
+    assert.equal(fixture.cmm.calls.mountServerMods, 1);
+  });
+
+  it("mounts no server zips from the store Community Mods is absent from", async () => {
+    const store = [mod({ context: "server", enabled: true })];
+    const fixture = scene({
+      cmm: null,
+      stubs: {
+        ko: {
+          observableArray: () => ({
+            extend: () => ({ ready: resolved(store) }),
+          }),
+        },
+        localStorage: { installedModsDB: "1" },
+      },
+    });
+
+    await fixture.ns.manifest.load();
+
+    assert.equal(await fixture.ns.mount.beforeContentRemount(), 1);
+    assert.deepEqual(fixture.api.calls.zipMount, [
+      ["/download/com.example.server.zip", "/", false],
+    ]);
   });
 
   it("captures the base list before its first mount", async () => {

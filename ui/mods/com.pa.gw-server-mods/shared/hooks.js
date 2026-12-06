@@ -101,6 +101,17 @@
     return true;
   }
 
+  // See design.md.
+  function withFileData(value) {
+    if (!ns.fileData) {
+      return value;
+    }
+
+    return ns.fileData.mount("content remount").then(function () {
+      return value;
+    });
+  }
+
   // Community Mods rebuilds the content catalogue after its client zips are
   // mounted, before this mod's run has put the root zips back. Mounting them
   // first makes that one rebuild cover both, and the run then skips its own.
@@ -120,7 +131,7 @@
             function (value) {
               ns.mount.contentRegistered(generation);
 
-              return value;
+              return withFileData(value);
             }
           );
         })

@@ -7,7 +7,12 @@ const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
 
 const { sharedScene } = require("../scripts/lib/shared-scene.js");
-const { enginePromise, resolved } = require("../scripts/lib/fake-jquery.js");
+const {
+  Deferred,
+  enginePromise,
+  rejected,
+  resolved,
+} = require("../scripts/lib/fake-jquery.js");
 const { flush, loadFile } = require("../scripts/lib/scene-loader.js");
 
 // hooks.js reads ns.mount at call time, so the real mount is swapped for a
@@ -232,6 +237,55 @@ describe("the content remount accessor", () => {
 
     assert.deepEqual(fixture.events, ["roots"]);
     assert.equal(failed, true);
+  });
+
+  // Without file_data.js in the scene, the tests above cover the remount alone.
+  it("applies the server-mod layer after registering, and settles once it has", async () => {
+    const mounting = Deferred();
+    const fixture = scene({ apiOptions: { remount: () => resolved("value") } });
+    fixture.ns.fileData = {
+      mount: (where) => {
+        fixture.events.push("file data " + where);
+        return mounting.promise();
+      },
+    };
+    fixture.ns.hooks.install();
+    let result;
+
+    fixture.api.content.remount().then((value) => {
+      result = value;
+    });
+    await flush();
+
+    assert.deepEqual(fixture.events, [
+      "roots",
+      "registered 7",
+      "file data content remount",
+    ]);
+    assert.equal(result, undefined);
+
+    mounting.resolve(false);
+    await flush();
+
+    assert.equal(result, "value");
+  });
+
+  it("does not apply the layer after a remount that rejected", async () => {
+    const fixture = scene({
+      apiOptions: { remount: () => rejected("refused") },
+    });
+    fixture.ns.fileData = {
+      mount: () => {
+        fixture.events.push("file data");
+        return Promise.resolve(true);
+      },
+    };
+    fixture.ns.hooks.install();
+
+    fixture.api.content.remount();
+    await flush();
+
+    assert.deepEqual(fixture.events, ["roots"]);
   });
 
   it("installs once", () => {
