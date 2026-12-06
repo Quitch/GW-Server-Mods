@@ -394,6 +394,63 @@ describe("mount.run", () => {
     );
   });
 
+  // The last zip mounted at "/" wins a path, and on the server the first mod
+  // in the mount order does, so the first must mount last here.
+  describe("root-mounts the server mods in reverse mount order, companions last", () => {
+    function orderedScene() {
+      return scene({
+        cmmOptions: {
+          serverMods: [
+            mod({ identifier: "com.first", installedPath: "/first.zip" }),
+            mod({
+              identifier: "com.second",
+              installedPath: "/second.zip",
+              companions: ["com.second-client"],
+            }),
+            mod({ identifier: "com.third", installedPath: "/third.zip" }),
+          ],
+          clientMods: [
+            mod({
+              identifier: "com.second-client",
+              installedPath: "/second-client.zip",
+            }),
+          ],
+        },
+      });
+    }
+
+    const entries = {
+      "for a battle": (fixture) => run(fixture),
+      "for a root-only run": (fixture) => run(fixture, { rootOnly: true }),
+      "inside a teardown's rebuild": (fixture) =>
+        fixture.ns.mount.beforeContentRemount(),
+    };
+
+    for (const [name, enter] of Object.entries(entries)) {
+      it(name, async () => {
+        const fixture = orderedScene();
+
+        await enter(fixture);
+
+        assert.deepEqual(
+          fixture.api.calls.zipMount.map((call) => call[0]),
+          ["/third.zip", "/second.zip", "/first.zip", "/second-client.zip"]
+        );
+      });
+    }
+
+    it("and keeps the mount order everywhere else", async () => {
+      const fixture = orderedScene();
+
+      await run(fixture);
+
+      assert.deepEqual(
+        fixture.ns.mount.state().mods.map((m) => m.identifier),
+        ["com.first", "com.second", "com.third"]
+      );
+    });
+  });
+
   // The host's server runs only the mods it published, so a viewer's extra
   // server mod must not replace base files on the viewer's client.
   describe("on a co-op viewer", () => {
@@ -1560,8 +1617,8 @@ describe("the root mount generation", () => {
       fixture.api.calls.zipMount.map((call) => call[0]),
       [
         "/download/com.example.server.zip",
-        "/download/com.example.server.zip",
         "/download/com.example.second.zip",
+        "/download/com.example.server.zip",
       ]
     );
     assert.equal(fixture.api.calls.remount.length, 2);

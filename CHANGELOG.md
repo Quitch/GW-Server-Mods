@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## Unreleased
+
+- Fixed Galactic War using a different copy of a file than a skirmish does when two server mods ship that file: it now uses the copy from the mod that Community Mods loads first, as a skirmish does
+
 ## v1.6.2 - 2026-11-28
 
 - GW Server Mods no longer makes the PA log report translation files it does not ship

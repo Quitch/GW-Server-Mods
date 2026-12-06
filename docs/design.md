@@ -102,11 +102,34 @@ No mod is named in the code and no unit specs are bundled. The set comes from
 `community-mods-server` aggregate, which is derived from the others and so is not something a
 player can be missing.
 
+### Which mod wins a path
+
+Two server mods can ship the same file. A skirmish server takes it from the mod listed first in
+`mods.json`'s `mount_order` (measured on build 124743 with probe mods). That order is ascending
+`priority`, because lodash 3.9.3 ignores Community Mods' `"desc"`, and equal priorities keep
+Community Mods' install order. At `/`, the engine serves the zip mounted last. Mounted in
+`mount_order`, the root therefore gave every shared path to the mod listed last, the opposite of
+a skirmish: a mod given a low priority number to override another lost only in Galactic War.
+
+`rootMountOrder` therefore mounts the server zips in reverse `mount_order`, so the first one wins
+as it does on a skirmish server, and then the paired client mods, which still mount last.
+`mount.state().mods` and everything else keep `mount_order`. A local server inherits the root
+mounts in the order the client made them (its log lists them as `Mounted zip file … as /`), so a
+Galactic War battle's server agrees with the client.
+
+The batch still starts every mount at once: in every run measured, the engine registered the
+mounts in the order they were called. Measured on build 124731 (CEF) with four probe zips at
+priorities 90 and 100: before the change, `coui:/` in `gw_start` and `gw_play` and a battle's
+unit specs all held the copy of the mod listed last; after it, all three held the copy of the
+mod listed first, for two mods at different priorities and for two at the same one. The
+second-to-last zip mounted was padded to 60 MB, and the small zip mounted after it still won the
+path they share.
+
 ### More than one faction
 
 Every faction server mod ships its own `pa/units/unit_list.json` — registry files have no
 append mechanism — and the root mounts shadow each other, so with Legion, Bugs and Exiles
-active only the last zip's list survives and the battle has one faction's units. The specs
+active only one zip's list survives and the battle has one faction's units. The specs
 are all there; only the registry is lost. The referee reads that registry client side
 (`gw_referee.js` fetches `spec://pa/units/unit_list.json`), so the server's own mount-order
 merge never reaches it.
@@ -933,3 +956,6 @@ faked; whether the engine behaves as faked is verified by loading the game.
     `connect_to_game` and no `mounted server mods` line there, and `gw_server_mods_scenes`
     is gone from localStorage; a co-op viewer joining from the server browser logs
     `remountClientMods wrapped` instead.
+12. Two server zips that ship one file at different priorities, and two at the same priority -
+    `coui:/` in `gw_start` and `gw_play`, and the battle's unit spec, hold the copy of the mod
+    listed first in `coui://server_mods/mods.json`'s `mount_order`.
