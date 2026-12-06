@@ -28,7 +28,7 @@
     return null;
   }
 
-  // Community Mods reads its store after the scene's scripts have run.
+  // See design.md.
   function storeRead() {
     var ready = _.get(root.CommunityModsManager, "installedMods.ready");
 
@@ -124,8 +124,7 @@
     console.error("[GW-SM] " + ((e && (e.stack || e.message)) || e));
   }
 
-  // Holds a stock handler that builds this client's unit specs until the
-  // layer is mounted, then passes it the latest call. See design.md.
+  // See design.md.
   function hold(name, where) {
     var handlers = root.handlers;
 
