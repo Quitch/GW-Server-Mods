@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Fixed Galactic War using a different copy of a file than a skirmish does when two server mods ship that file: it now uses the copy from the mod that Community Mods loads first, as a skirmish does
+- Fixed Galactic War battles using a client mod's copy of a file that a server mod also ships: battles now use the server mod's copy, as a skirmish does. This includes files that Galactic War mods such as GWO ship. The galaxy map still shows the client mod's copy
 
 ## v1.6.2 - 2026-11-28
 

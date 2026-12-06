@@ -15,8 +15,9 @@ and in co-op it makes the host the source of truth about which ones are in play.
   splits its art between the two: models in one, textures in the other.
 - Keeps those mounts alive across Galactic War's remount cycle, which otherwise drops them
   part way through battle setup.
-- Where two server mods ship the same file, uses the copy a skirmish uses: the one from the
-  mod that Community Mods loads first.
+- Where two mods ship the same file, a battle uses the copy a skirmish uses: a server mod's
+  over a client mod's, and of two server mods, the one that Community Mods loads first. The
+  galaxy map still shows a client mod's copy over a server mod's.
 - Adds strategic icons for modded units, which Galactic War otherwise draws as a plain dot.
 - In co-op, publishes the host's server mods to the game's own required-mod check. A viewer
   missing one is stopped at the existing mod-mismatch screen and told which mod and why,
