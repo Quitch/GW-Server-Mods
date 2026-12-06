@@ -544,6 +544,7 @@
     listed: listed,
     activeServerMods: activeServerMods,
     serverModsToMount: serverModsToMount,
+    viewing: viewing,
     viewingHost: viewingHost,
     hostServerMods: hostMods,
     forgetHost: forgetHost,

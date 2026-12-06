@@ -167,10 +167,12 @@ priority can order differently there: by each machine's install order.
 
 No root mount order can reach the client overlay: a root mount made after it still loses to it.
 The server-mod layer can. It is built from the server zips Community Mods mounts under
-`/server_mods/`, in `mount_order`, and it needs three things in turn: those mounts, a content
-remount after them, which logs `Mounted 5 of 9 loaded filesystem server mods`, and then the call.
-After a skirmish connect, `api.mods.getMounted("server")` lists the server mods; in a Galactic War
-battle without the call it lists none.
+`/server_mods/`: the mods that `/server_mods/mods.json`'s `mount_order` names and whose zips are
+mounted there, in that order. A host whose Community Mods list still named a disabled mod, whose
+zip it had not mounted, got a layer without that mod. The layer needs three things in turn: those
+mounts, a content remount after them, which logs `Mounted 5 of 9 loaded filesystem server mods`,
+and then the call. After a skirmish connect, `api.mods.getMounted("server")` lists the server
+mods; in a Galactic War battle without the call it lists none.
 
 The layer lasts until the next content remount or the connect's `Resetting game state`, and both
 drop it. The zips survive both, and after the connect the call on its own puts the layer back.
@@ -188,19 +190,27 @@ every scene that builds a battle's unit specs:
   client mod's copy while the server sims the server mod's: with the call in `gw_play` alone, a
   probe stat read 1110 in the client's `model.unitSpecs` and 1001 in the spec the server cooked.
   `fileData.hold` keeps the handler until the call settles and then passes it the latest config.
-  The lobby asks for the config every second for 120 s, so the 15 s cap leaves it time.
+  The lobby asks for the config every second for 120 s, so the 15 s cap leaves it time. A co-op
+  viewer has no connect of its own here: it enters the battle on the host's server state, and its
+  zips were mounted by `gw_play`'s run, after its last reset. The call alone logged `ok` there and
+  the layer was empty, with the same 1110 against 1001. So on a viewer, which `gw_campaign_role`
+  names in this scene, the call mounts the host's list (below), runs a content remount and only
+  then makes the call. Neither this scene nor `gw_reconnect_loading` reloads on a remount; only
+  `live_game` does, through `server_mod_info_updated`.
 - In `gw_reconnect_loading`, before it handles `memory_files`. A co-op player who joins a battle
   already in progress goes through that scene instead of `gw_lobby` (stock `connect_to_game.js`
   sends a connect there when the server reports `gw_campaign_active`), and it builds this
   client's specs the same way. Solo Galactic War has no reconnect: `start` refuses one. So only a
   co-op viewer reaches this scene, but stock sets `gw_campaign_role` only in the scenes after it,
-  so here the call takes the stored host list (see The co-op guard) as the viewer's filter, and
-  skips with `the host's server mods are not known` when none is stored. The layer is only as
-  full as the server zips under `/server_mods/`: on a join right after PA starts, nothing may have
-  mounted them, and the call then adds nothing. That client's specs then hold the client mod's copy
-  of a path that a server mod also ships, while the server sims the server mod's copy, as in the
-  `gw_play` alone measurement above. The scene loads Community Mods, whose store is read after the
-  scene's scripts run, so the call waits for that read before it decides. Not tested in game.
+  so the scene tells the call it is a viewer's, and the call takes the stored host list (see The
+  co-op guard). It skips with `the host's server mods are not known` when none is stored. On a
+  join right after PA starts nothing may have mounted the server zips, so the call mounts them
+  through Community Mods first, then does what it does for a viewer in `gw_lobby`. The scene loads
+  Community Mods, whose store is read after the scene's scripts run, so the call waits for that
+  read before it decides. A join while the battle was still landing (server state `landing`) went
+  from `connect_to_game` straight to `live_game`, without this scene, and its layer stayed empty.
+  Stock's own co-op handling was off on that path too: `live_game` logged `gwCoopMode=false` and
+  received no tagged specs.
 
 `live_game` keeps the layer from `gw_lobby`. It is gone in `gw_play` after the battle, and in
 `start` after leaving Galactic War.
@@ -210,20 +220,59 @@ there a client mod's copy of a path that a server mod also ships still wins. A l
 after a teardown, such as a co-op launch that stock aborts when it cannot build a clean shared
 referee, leaves the layer on the map until `gw_play` loads again. The layer needs a content
 remount, and a remount on the map freezes the UI for seconds (see The content catalogue). What the
-map reads through `coui:` is portraits, card art and icons.
+map reads through `coui:` is portraits, card art and icons. The map is left uncovered on purpose.
+Across the maintainer's installed mods (12 server, 36 client and GWO), the one path that a server
+and a client mod both ship with different content and that the map shows is the Exiles Taurus
+commander thumbnail in `gw_start`'s saved-war list, and both copies are the same picture at
+different sizes. The map draws planets from biome icons, not terrain textures, and stock card art
+is Galactic War's own.
 
-A co-op viewer that runs a server mod the host does not skips the call and keeps the client
-overlay's order. The layer is every server mod mounted under `/server_mods/`, not the host's set, so
-it would put the viewer's extra mod above the host's content on that client alone. Skipping has
-its own cost: that viewer's lobby builds its unit specs without the layer, so on a path a server
-mod and a client mod both ship, the viewer's specs disagree with the server's, as in the `gw_play`
-alone measurement above. Neither path was tested in game.
+Community Mods' list names the viewer's server mods, not the host's, so a viewer that runs a
+server mod the host does not would get it in its layer, on that client alone. In `gw_lobby` and
+`gw_reconnect_loading` the call therefore loads the host's list instead:
 
-The call never rejects and never holds a battle. It is capped at 15 s, counted from before the
-installed-mods reads it waits on, and the log records each outcome: `server mod file data mounted`
-with `ok`, `failed` or `timeout`, or `server mod file data not mounted: <reason>`. A call that
-settles after the cap, or fails after it, is logged as `server mod file data settled after the cap`: the specs read
-before it landed hold the client mod's copy. The call took 12 to 257 ms in every run measured.
+1. It reads Community Mods' list from `coui://server_mods/mods.json` and keeps the entries of the
+   mods the host runs: those the stored host list names, and those that declare `galacticWarMod`,
+   which the guard has already matched. When every server mod the viewer runs is kept, it loads
+   Community Mods' list unchanged and skips to step 4.
+2. It writes the kept list as the only file of a zip, with JSZip, and saves it to
+   `/download/gw-server-mods-host-server-mods.zip` with `api.download.start` from a `data:` URL.
+   Both are in `boot.json`, so every scene has them. A save of the same name replaces the file,
+   mounted or not.
+3. It mounts that zip at `/server_mods/`, where the zip mounted last serves `mods.json`, and reads
+   `mods.json` back. It goes on only if the list served is the one written. A memory file at that
+   path does not shadow Community Mods' zip; a zip does.
+4. It runs a content remount and makes the call.
+5. It mounts Community Mods' server zip again, from the `installedPath` its own entry in the list
+   gives, and reads back that Community Mods' list is served. There is no zip unmount, and a local
+   server started later inherits the client's mounts, so the list must be put back. A failure is
+   logged as `Community Mods' server mod list was not restored`.
+
+Community Mods' own generated mod, `community-mods-server`, is left out of the host's list. Its
+`ui/mods/ui_mod_list.js` and any merged `pa/units/unit_list.json` are built from the viewer's
+mods, extras included, so its UI list would load the extra mod's scene scripts in the battle;
+`shared/server_ui.js` loads the host's set instead. The cost: when the host and the viewer share
+two or more server mods that each ship `pa/units/unit_list.json`, the viewer's layer holds no
+merged list. That case was not measured.
+
+Where it cannot do this, the call skips and the viewer keeps the client overlay's order:
+`Community Mods' server mod list is not mounted` when `mods.json` is missing or has no
+`community-mods-server` entry, and `the host's server mod list could not be mounted` when the zip
+cannot be written, saved within 5 s, mounted or read back. Elsewhere, as after a content remount
+in `gw_play`, there is no remount to load a list, and a viewer that runs a server mod the host does
+not skips with `server mods the host does not run are active`.
+
+The call never rejects. It is capped at 15 s, counted from before the installed-mods reads it
+waits on, until a viewer's content remount starts. A cap that fires before then starts nothing
+more and puts Community Mods' list back. After it, the call waits for the remount, the call and
+the restore without a bound, so the held handler never runs while the content is being rebuilt.
+The log records each outcome: `server mod file data mounted` with `ok`, `partial`, `empty`,
+`failed` or `timeout`, or `server mod file data not mounted: <reason>`. `ok` means
+`api.mods.getMounted("server", true)` names the mods of the list loaded; `partial` adds both lists;
+`empty` means it names none. A call that settles after the cap, or fails after it, is logged as
+`server mod file data settled after the cap`: the specs read before it landed hold the client
+mod's copy. The call took 12 to 257 ms in every run measured, and a viewer's whole sequence 703
+and 969 ms.
 
 The call does not check the `connect_to_game` record of whether the battle is a Galactic War one:
 in `gw_play` that record is the one the last connect left, a skirmish's included, and every scene
@@ -231,7 +280,9 @@ that makes the call is a Galactic War one.
 
 With the layer, every server mod beats every client mod in a battle, as in a skirmish, GWO
 included. Exiles' copy of `pa/ai/platoon_templates/platoon_templates.json` replaced GWO's copy in
-a battle's `live_game` and in the config the battle's server received.
+a battle's `live_game` and in the config the battle's server received. By the same rule, Queller
+AI's three `pa/ai_queller/q_*/unit_maps/ai_unit_map.json` replace GWO's copies when both mods are
+enabled. That was found by comparing the installed files, not measured in a battle.
 
 The layer was measured on build 124731 on 2026-12-06, on CEF and on Coherent with the probe zips
 above, and on CEF with GWO `develop`, Legion, Bugs, Exiles, commander-merge and build-bar-tabs. In
@@ -242,6 +293,15 @@ health held the same values in `model.unitSpecs` as in the server's config; the 
 by float rounding. Hiring to connect took 6.2 s against 5.9 s
 and 7.6 s without the layer with the probes, and 18.0 s against 17.7 s with the real mods. Connect
 to `live_game` with the real mods took 14.8 s against 13.9 s.
+
+The viewer's path was measured on build 124748 (CEF) on 2026-12-06, with two clients on separate
+user data folders, so that each had its own Community Mods zip. The host ran three of the probe
+server zips and the viewer all four. In the battle's `live_game` the viewer's layer held the
+host's three, the engine logged `Mounted 3 of 9 loaded filesystem server mods`, and the three
+probe stats in `model.unitSpecs` matched the specs the server cooked: 1002 on the stat the fourth
+mod sets to 901. `coui://server_mods/mods.json` named all four again afterwards. The viewer then
+quit and joined the running battle from a fresh start, through `gw_reconnect_loading`, and read
+the same.
 
 ### More than one faction
 
@@ -624,7 +684,8 @@ the installed-mods store, whose set can differ from the one the battle mounted a
 re-mount every zip mid-battle with `coui:` reads blocked. No stock code tears the mounts
 down in either scene - `gw_lobby.js` avoids `unmountAllMemoryFiles` on purpose - so the
 mounts made in `connect_to_game` last the battle. `gw_lobby` makes only the file data call (see
-The server-mod layer), which mounts nothing.
+The server-mod layer). On a co-op viewer that mounts one zip under `/server_mods/`, remounts the
+content and mounts Community Mods' server zip again; on a host it mounts nothing.
 
 Community Mods rebuilds it too, inside every teardown: `remountClientMods()` unmounts,
 mounts its client zips and calls `api.content.remount()` - before this mod's run has put
@@ -1089,7 +1150,11 @@ faked; whether the engine behaves as faked is verified by loading the game.
     `live_game` the file holds the server mod's copy, `model.unitSpecs` and the spec the server
     cooked agree on a stat both mods set, and the log has `server mod file data mounted` with
     `"outcome":"ok"` for `gw_lobby` and for each `content remount` in `gw_play`. After leaving
-    Galactic War, `api.mods.getMounted("server")` is empty in `start`.
-14. In co-op, a viewer that leaves a battle and joins it again - the log has
-    `server mod file data mounted` for `gw_reconnect_loading`, and the file from item 13 holds the
-    server mod's copy again.
+    Galactic War, `api.mods.getMounted("server")` is empty in `start`. Then in co-op, with the
+    viewer on its own `--userdatadir` and running a server mod the host does not: the viewer's
+    `gw_lobby` line is `ok`, `Mounted N of M` before it has the host's count, the viewer's specs
+    match the server's on a stat the extra mod sets, and `coui://server_mods/mods.json` names the
+    extra mod again afterwards.
+14. In co-op, a viewer that quits a battle past landing and joins it again from a fresh start -
+    the log has `server mod file data mounted` with `"outcome":"ok"` for `gw_reconnect_loading`,
+    and the file and the stat from item 13 hold the server mod's copy again.
