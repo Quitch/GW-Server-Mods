@@ -149,18 +149,19 @@ Mounting a zip that is already mounted moves it to the end, so a batch that moun
 after it changed puts every zip back in order. The batch still starts every mount at once: in
 every run measured, the engine registered the mounts in the order they were called.
 
-Measured on build 124731, on CEF and on Coherent, with four probe server zips at priorities 90 and 100. Before the change, `coui:/` in `gw_start` and `gw_play` and a battle's unit specs all held
-the copy of the mod listed last. After it, all three held the copy of the mod listed first, for
-two mods at different priorities and for two at the same one. The second-to-last zip mounted was
-padded to 60 MB, and the small zip mounted after it still won the path they share. Mounting the
-last-listed zip again by hand gave it back every path it shares, and the next `mount.run` put the
-first-listed mod back in front.
+The reverse server order was measured on build 124731, on CEF and on Coherent, with four probe
+server zips at priorities 90 and 100 and no client zips. Before it, `coui:/` in `gw_start` and
+`gw_play` and a battle's unit specs all held the copy of the mod listed last. After it, all three
+held the copy of the mod listed first, for two mods at different priorities and for two at the
+same one. The second-to-last zip mounted was padded to 60 MB, and the small zip mounted after it
+still won the path they share. Mounting the last-listed zip again by hand gave it back every path
+it shares, and the next `mount.run` put the first-listed mod back in front.
 
-The client layers were measured on build 124731, on CEF, with the same four server zips and three
-client zips at priorities 90, 100 and 110. Two of the client zips were companions of a server zip,
-and one was not. Each pair of mods shared a file of its own. The reads were taken in a skirmish
-lobby and its `live_game`, and in `gw_start`, `gw_play` and a battle. The order was then checked in
-the battle server's log.
+The client layers and the companions-first order were measured on build 124731, on CEF only, with
+the same four server zips and three client zips at priorities 90, 100 and 110. Two of the client
+zips were companions of a server zip, and one was not. Each pair of mods shared a file of its own.
+The reads were taken in a skirmish lobby and its `live_game`, and in `gw_start`, `gw_play` and a
+battle. The order was then checked in the battle server's log.
 
 A co-op viewer mounts the host's mods in its own `mount_order`. A mod's `priority` comes with its
 version, which the viewer must match for any mod it has to render, so only two mods at the same
