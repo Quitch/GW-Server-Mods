@@ -72,4 +72,4 @@ then cannot read the mod's unit specs, and the server starts with no commanders.
 
 ## Licence
 
-[CC BY 4.0](LICENSE)
+[MIT](LICENSE)
