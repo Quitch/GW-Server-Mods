@@ -668,7 +668,7 @@ describe("mount.run", () => {
     assert.equal(thrown.alarm("mount_failed").length, 1);
   });
 
-  it("does not mount a folder mod and raises filesystem_server_mod only when the client needs it", async () => {
+  it("does not mount a folder mod and raises filesystem_server_mod for it, AI-only included", async () => {
     const folder = mod({ fileSystem: true, installedPath: "/mods/folder/" });
     const relevant = scene({
       cmmOptions: { serverMods: [folder] },
@@ -695,7 +695,12 @@ describe("mount.run", () => {
       apiOptions: { list: () => resolved(["/mods/folder/pa/ai/"]) },
     });
     await run(aiOnly);
-    assert.deepEqual(aiOnly.codes(), []);
+    assert.equal(aiOnly.api.calls.zipMount.length, 0);
+    assert.deepEqual(aiOnly.codes(), ["filesystem_server_mod"]);
+    assert.deepEqual(aiOnly.alarm("filesystem_server_mod")[0].detail, {
+      identifier: "com.example.server",
+      path: "/mods/folder/",
+    });
   });
 
   it("raises probe_failed and reports not mounted when a file cannot be read back", async () => {

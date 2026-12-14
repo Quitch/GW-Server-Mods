@@ -418,8 +418,9 @@ player has turned merging off, this mod does not merge either.
 A server mod installed as a folder rather than a zip cannot be reached by the client.
 `zip.mount` returns `false` for a directory and there is no directory equivalent, so its
 content never arrives at the VFS root: the referee cannot read its unit specs and the
-renderer has no models. Nothing here can fix that, so it raises `filesystem_server_mod`
-and tells the player to install the mod as a zip instead.
+renderer has no models. Nothing here fixes that, so it raises `filesystem_server_mod` for
+every folder mod it is asked to mount and tells the player to install the mod as a zip
+instead.
 
 Skirmish can use folder mods because the base game has two channels that carry a server
 mod to a local server. Galactic War can use only one of them.
@@ -473,8 +474,8 @@ such as `pa/units/l_*`. A path that the base game also ships proves nothing.
 `coui://pa/ai_queller/...` resolves from the stock `pa_ex1/ai_queller/` with or without a
 folder-installed Queller.
 
-The alarm is raised only for folder mods the client has to render, so an AI-only one like
-Queller stays quiet. Its AI files are lost all the same. The Galactic War server never
+The alarm is raised for an AI-only folder mod such as Queller too, because its AI files are
+lost as well. The Galactic War server never
 receives a folder mod's files, and the referee reads AI files from the client's `/pa/`: the
 stock referee reads the unit maps there, and GW-AI-Overhaul reads every AI file there to
 build each battle's AI trees. The memory-file route above could carry an AI-only mod's JSON,
