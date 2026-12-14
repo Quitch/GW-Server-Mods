@@ -63,14 +63,28 @@
     });
   }
 
-  function describe(record) {
-    var wording = loc(WORDING[record.code] || record.code);
-    var identifier = record.detail && record.detail.identifier;
+  function joinAll(parts, key) {
+    var separator = format(key);
 
-    return identifier
+    return _.reduce(parts, function (text, part) {
+      return fill(separator, { first: text, next: part });
+    });
+  }
+
+  // One part per code, naming every mod that raised it.
+  function describe(code) {
+    var wording = loc(WORDING[code] || code);
+    var identifiers = _(raised)
+      .filter({ code: code })
+      .map("detail.identifier")
+      .compact()
+      .uniq()
+      .value();
+
+    return identifiers.length
       ? fill(format("!LOC:__wording__ (__identifier__)"), {
           wording: wording,
-          identifier: identifier,
+          identifier: joinAll(identifiers, "!LOC:__first__, __next__"),
         })
       : wording;
   }
@@ -107,14 +121,11 @@
       return;
     }
 
-    var parts = _.map(_.uniq(raised, "code"), describe);
-    var separator = format("!LOC:__first__  |  __next__");
+    var parts = _(raised).map("code").uniq().map(describe).value();
 
     element.textContent = fill(format("!LOC:__name__: __alarms__"), {
       name: loc("!LOC:GW Server Mods"),
-      alarms: _.reduce(parts, function (text, part) {
-        return fill(separator, { first: text, next: part });
-      }),
+      alarms: joinAll(parts, "!LOC:__first__  |  __next__"),
     });
   }
 

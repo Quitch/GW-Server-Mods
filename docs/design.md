@@ -1085,10 +1085,13 @@ stays English.
 - `translations/<lang>.json` holds one language, named for its folder under the game's
   `ui/main/_i18n/locales/`. `de-AT` and `nl-BE` fall back to `de` and `nl`. The mod's
   name is a proper noun and stays English, so the language files leave it out.
-- The banner is built from three format keys - `__name__: __alarms__`,
-  `__wording__ (__identifier__)` and `__first__  |  __next__` - so a language can use its
-  own punctuation: Japanese and Chinese take full-width colons, brackets and separators,
-  while Korean keeps the English ones. `shared/alarm.js` fills the placeholders itself in
+- The banner is built from four format keys - `__name__: __alarms__`,
+  `__wording__ (__identifier__)`, `__first__  |  __next__` between alarms, and
+  `__first__, __next__` between the identifiers of the mods that raised one alarm - so a
+  language can use its own punctuation: Japanese and Chinese take full-width colons,
+  brackets and separators and the ideographic comma, while Korean keeps the English ones.
+  Each alarm code appears once, naming every mod that raised it, once each, in the order
+  they were first raised. `shared/alarm.js` fills the placeholders itself in
   one pass rather than through `loc()`'s options, because i18next fills them with
   `String.replace`, which reads a `$` in an identifier as a pattern. A translated format
   whose placeholders differ from the key's is not used: the banner falls back to the English
