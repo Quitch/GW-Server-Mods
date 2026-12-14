@@ -110,7 +110,7 @@ describe("alarm", () => {
     );
   });
 
-  it("names each mod once, in the order they were first raised", () => {
+  it("names each mod once, in the order they were first raised, and keeps a raise that names none", () => {
     const document = fakeDocument();
     const ctx = load({ document, loc: paLoc() });
 
@@ -123,6 +123,8 @@ describe("alarm", () => {
     assert.equal(
       document.appended[0].textContent,
       "GW Server Mods: " +
+        ZIP_MISSING +
+        "  |  " +
         ZIP_MISSING +
         " (com.b, com.a)  |  " +
         CMM_UNAVAILABLE

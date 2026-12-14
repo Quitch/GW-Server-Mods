@@ -71,22 +71,30 @@
     });
   }
 
-  // One part per code, naming every mod that raised it.
   function describe(code) {
     var wording = loc(WORDING[code] || code);
-    var identifiers = _(raised)
-      .filter({ code: code })
+    var records = _.filter(raised, { code: code });
+    var identifiers = _(records)
       .map("detail.identifier")
       .compact()
       .uniq()
       .value();
+    var parts = [];
 
-    return identifiers.length
-      ? fill(format("!LOC:__wording__ (__identifier__)"), {
+    if (!_.every(records, "detail.identifier")) {
+      parts.push(wording);
+    }
+
+    if (identifiers.length) {
+      parts.push(
+        fill(format("!LOC:__wording__ (__identifier__)"), {
           wording: wording,
           identifier: joinAll(identifiers, "!LOC:__first__, __next__"),
         })
-      : wording;
+      );
+    }
+
+    return parts;
   }
 
   // Not every scene composites its root document, live_game in particular.
@@ -121,7 +129,7 @@
       return;
     }
 
-    var parts = _(raised).map("code").uniq().map(describe).value();
+    var parts = _(raised).map("code").uniq().map(describe).flatten().value();
 
     element.textContent = fill(format("!LOC:__name__: __alarms__"), {
       name: loc("!LOC:GW Server Mods"),

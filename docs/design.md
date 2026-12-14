@@ -1091,7 +1091,8 @@ stays English.
   language can use its own punctuation: Japanese and Chinese take full-width colons,
   brackets and separators and the ideographic comma, while Korean keeps the English ones.
   Each alarm code appears once, naming every mod that raised it, once each, in the order
-  they were first raised. `shared/alarm.js` fills the placeholders itself in
+  they were first raised. A code that was also raised without an identifier (`ns.alarm` is
+  public) appears a second time, bare, so that alarm is not hidden behind one mod's name. `shared/alarm.js` fills the placeholders itself in
   one pass rather than through `loc()`'s options, because i18next fills them with
   `String.replace`, which reads a `$` in an identifier as a pattern. A translated format
   whose placeholders differ from the key's is not used: the banner falls back to the English
