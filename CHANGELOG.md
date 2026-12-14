@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Galactic War now warns about a server mod installed as a folder that only adds AI, such as an AI mod. Like any server mod installed as a folder, Galactic War cannot use it; install it as a zip from Community Mods
+- Fixed the GW Server Mods warning naming only the first mod when several mods have the same problem, such as two server mods installed as a folder: it now names them all
 
 ## v1.6.3 - 2026-12-06
 
