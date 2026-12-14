@@ -475,9 +475,9 @@
     );
   }
 
-  // A folder-installed server mod the client has to render cannot be made
-  // visible to it. An AI-only one is unaffected, so this waits for the
-  // classification rather than warning about every folder mod.
+  // No folder-installed server mod can be made visible to the client. Only
+  // those it has to render are reported, so this waits for the
+  // classification. See design.md.
   function reportUnmountableMods(mods) {
     var mounting = _.map(mods, "identifier");
     var stranded = _.filter(

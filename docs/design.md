@@ -474,8 +474,10 @@ such as `pa/units/l_*`. A path that the base game also ships proves nothing.
 folder-installed Queller.
 
 The alarm is raised only for folder mods the client has to render, so an AI-only one like
-Queller stays quiet: its content is genuinely server-side and its absence from the root
-costs nothing.
+Queller stays quiet. Its AI files are lost all the same. The Galactic War server never
+receives a folder mod's files, and the referee reads AI files from the client's `/pa/`: the
+stock referee reads the unit maps there, and GW-AI-Overhaul reads every AI file there to
+build each battle's AI trees.
 
 Folder-installed **client** mods are unaffected - `client_mods/` folders do reach the root,
 confirmed against a companion supplying textures from one.
