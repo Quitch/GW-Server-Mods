@@ -475,8 +475,8 @@
     );
   }
 
-  // No folder-installed server mod can be made visible to the client. Only
-  // those it has to render are reported, so this waits for the
+  // This mod does not make a folder-installed server mod visible to the
+  // client. Only those it has to render are reported, so this waits for the
   // classification. See design.md.
   function reportUnmountableMods(mods) {
     var mounting = _.map(mods, "identifier");
