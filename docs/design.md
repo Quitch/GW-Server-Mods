@@ -1037,6 +1037,8 @@ document, `live_game` in particular.
 ### Closing the banner
 
 The banner lets clicks through, except on its close button, which closes everything on it.
+The button turns red while the pointer is over it; inline styles cannot take `:hover`, so
+`mouseover` and `mouseout` set it.
 The alarms stay in `ns.alarms()` and in the log; only the banner changes. An alarm raised
 after the close shows the banner again, naming only that raise.
 

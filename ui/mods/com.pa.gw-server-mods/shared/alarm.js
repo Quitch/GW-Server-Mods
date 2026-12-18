@@ -190,6 +190,16 @@
       "cursor:pointer;pointer-events:auto;";
     button.addEventListener("click", close);
 
+    // Inline styles cannot take :hover, so the pointer sets the highlight.
+    button.addEventListener("mouseover", function () {
+      button.style.backgroundColor = "#c92a2a";
+      button.style.color = "#ffffff";
+    });
+    button.addEventListener("mouseout", function () {
+      button.style.backgroundColor = "transparent";
+      button.style.color = "#e8f0ff";
+    });
+
     element.appendChild(button);
     element.appendChild(document.createElement("span"));
     document.body.appendChild(element);
