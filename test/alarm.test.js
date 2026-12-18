@@ -242,7 +242,7 @@ describe("alarm", () => {
     assert.equal(text(document, 1), "GW Server Mods: " + FOLDER);
   });
 
-  it("treats an identifier the banner cannot write as naming no mod, so the close still works", () => {
+  it("treats an identifier the banner cannot read or write as naming no mod, so the close still works", () => {
     const document = fakeDocument();
     const ctx = load({ document, loc: paLoc() });
     const unwritable = {
@@ -256,6 +256,14 @@ describe("alarm", () => {
       identifier: Object.create(null),
     });
     ctx.GwServerMods.alarm("filesystem_server_mod", { identifier: unwritable });
+    ctx.GwServerMods.alarm(
+      "filesystem_server_mod",
+      Object.defineProperty({}, "identifier", {
+        get() {
+          throw new Error("no identifier");
+        },
+      })
+    );
 
     assert.equal(
       text(document),

@@ -78,11 +78,11 @@
   }
 
   // The mod a record names, as the banner writes it, or null if it names none.
-  // ns.alarm is public, so the identifier may be a value String() rejects.
+  // ns.alarm is public, so reading the identifier or converting it may throw.
   function modName(record) {
-    var identifier = record.detail.identifier;
-
     try {
+      var identifier = record.detail.identifier;
+
       return identifier ? String(identifier) || null : null;
     } catch (e) {
       return null;
