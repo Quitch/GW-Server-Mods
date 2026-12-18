@@ -29,22 +29,59 @@ function couiToFsPath(entry) {
   return path.resolve(REPO_ROOT, entry.slice(COUI_PREFIX.length));
 }
 
-// Enough DOM for alarm.js's banner: elements are plain objects, the body keeps
-// what is appended, and getElementById finds it again by id.
+function fakeElement(tag) {
+  const element = {
+    tagName: tag,
+    style: {},
+    textContent: "",
+    childNodes: [],
+    parentNode: null,
+    listeners: {},
+    appendChild: (child) => {
+      child.parentNode = element;
+      element.childNodes.push(child);
+      return child;
+    },
+    removeChild: (child) => {
+      element.childNodes.splice(element.childNodes.indexOf(child), 1);
+      child.parentNode = null;
+      return child;
+    },
+    addEventListener: (type, listener) => {
+      (element.listeners[type] = element.listeners[type] || []).push(listener);
+    },
+    get lastChild() {
+      return element.childNodes[element.childNodes.length - 1] || null;
+    },
+  };
+  return element;
+}
+
+// Enough DOM for alarm.js's banner: elements are plain objects with children
+// and listeners, `appended` keeps every element the body was ever given, and
+// getElementById finds one still in the body by id.
 function fakeDocument(options) {
   const opts = options || {};
   const appended = [];
+  const body = opts.body === null ? null : fakeElement("body");
+  if (body) {
+    const append = body.appendChild;
+    body.appendChild = (child) => {
+      appended.push(child);
+      return append(child);
+    };
+  }
   return {
     appended: appended,
-    body:
-      opts.body === null ? null : { appendChild: (el) => appended.push(el) },
+    body: body,
     createElement: (tag) => {
       if (opts.createElementThrows) {
         throw new Error("createElement unavailable");
       }
-      return { tagName: tag, style: {}, textContent: "" };
+      return fakeElement(tag);
     },
-    getElementById: (id) => appended.find((el) => el.id === id) || null,
+    getElementById: (id) =>
+      (body && body.childNodes.find((el) => el.id === id)) || null,
   };
 }
 

@@ -8,6 +8,12 @@
   }
 
   var raised = [];
+  var hiddenBefore = 0;
+  var closedHere = [];
+
+  var BANNER_ID = "gw-sm-alarm";
+  var FOLDER_CODE = "filesystem_server_mod";
+  var CLOSED_KEY = "gw_server_mods_closed_folder_mods";
 
   var WORDING = {
     cmm_unavailable:
@@ -71,9 +77,9 @@
     });
   }
 
-  function describe(code) {
+  function describe(shown, code) {
     var wording = loc(WORDING[code] || code);
-    var records = _.filter(raised, { code: code });
+    var records = _.filter(shown, { code: code });
     var identifiers = _(records)
       .map("detail.identifier")
       .compact()
@@ -97,9 +103,57 @@
     return parts;
   }
 
+  // See design.md.
+  function closedFolderMods() {
+    var stored;
+
+    try {
+      stored = JSON.parse(sessionStorage.getItem(CLOSED_KEY) || "[]");
+    } catch (e) {
+      stored = [];
+    }
+
+    return _.union(_.isArray(stored) ? stored : [], closedHere);
+  }
+
+  function visible() {
+    var closed = closedFolderMods();
+
+    return _.reject(raised.slice(hiddenBefore), function (record) {
+      return (
+        record.code === FOLDER_CODE &&
+        _.includes(closed, record.detail.identifier)
+      );
+    });
+  }
+
+  function close() {
+    var element = document.getElementById(BANNER_ID);
+    var identifiers = _(visible())
+      .filter({ code: FOLDER_CODE })
+      .map("detail.identifier")
+      .filter(_.isString)
+      .value();
+
+    hiddenBefore = raised.length;
+    element.parentNode.removeChild(element);
+
+    if (!identifiers.length) {
+      return;
+    }
+
+    closedHere = _.union(closedHere, identifiers);
+
+    try {
+      sessionStorage.setItem(CLOSED_KEY, JSON.stringify(closedFolderMods()));
+    } catch (e) {
+      ns.log("closed folder warning not kept " + (e && e.message));
+    }
+  }
+
   // Not every scene composites its root document, live_game in particular.
   function banner() {
-    var existing = document.getElementById("gw-sm-alarm");
+    var existing = document.getElementById(BANNER_ID);
 
     if (existing) {
       return existing;
@@ -110,28 +164,53 @@
     }
 
     var element = document.createElement("div");
-    element.id = "gw-sm-alarm";
+    element.id = BANNER_ID;
     element.style.cssText =
       "position:fixed;left:12px;top:12px;z-index:2147483647;" +
       "max-width:560px;padding:8px 10px;" +
       "font:12px/1.35 Consolas,monospace;color:#e8f0ff;" +
       "background:rgba(10,24,40,0.94);border:1px solid #c92a2a;" +
       "pointer-events:none;word-break:break-word;";
+
+    // Stock global.css styles every button, so each of its properties is set here.
+    var button = document.createElement("button");
+    button.type = "button";
+    button.textContent = "\u00d7";
+    button.style.cssText =
+      "float:right;margin:-2px -4px 0 8px;padding:2px 6px;" +
+      "font:bold 16px/1 Consolas,monospace;color:#e8f0ff;" +
+      "background:none;border:0;box-shadow:none;" +
+      "cursor:pointer;pointer-events:auto;";
+    button.addEventListener("click", close);
+
+    element.appendChild(button);
+    element.appendChild(document.createElement("span"));
     document.body.appendChild(element);
 
     return element;
   }
 
   function show() {
+    var shown = visible();
+
+    if (!shown.length) {
+      return;
+    }
+
     var element = banner();
 
     if (!element) {
       return;
     }
 
-    var parts = _(raised).map("code").uniq().map(describe).flatten().value();
+    var parts = _(shown)
+      .map("code")
+      .uniq()
+      .map(_.partial(describe, shown))
+      .flatten()
+      .value();
 
-    element.textContent = fill(format("!LOC:__name__: __alarms__"), {
+    element.lastChild.textContent = fill(format("!LOC:__name__: __alarms__"), {
       name: loc("!LOC:GW Server Mods"),
       alarms: joinAll(parts, "!LOC:__first__  |  __next__"),
     });
