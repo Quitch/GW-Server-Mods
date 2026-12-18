@@ -179,7 +179,7 @@
       "background:rgba(10,24,40,0.94);border:1px solid #c92a2a;" +
       "pointer-events:none;word-break:break-word;";
 
-    // Stock global.css styles every button, so each of its properties is set here.
+    // Stock global.css styles every button; these inline styles override it.
     var button = document.createElement("button");
     button.type = "button";
     button.textContent = "\u00d7";
