@@ -50,6 +50,9 @@
   "__first__  |  __next__": {
     "message": "__first__　｜　__next__"
   },
+  "__first__, __next__": {
+    "message": "__first__、__next__"
+  },
   "__name__: __alarms__": {
     "message": "__name__：__alarms__"
   },

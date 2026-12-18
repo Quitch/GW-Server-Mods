@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## v1.6.4 - 2026-12-18
+
+- Galactic War now warns about a server mod installed as a folder that only adds AI, such as an AI mod. Like any server mod installed as a folder, Galactic War cannot use it; install it as a zip from Community Mods
+- Fixed the GW Server Mods warning naming only the first mod when several mods have the same problem, such as two server mods installed as a folder: it now names them all
+
 ## v1.6.3 - 2026-12-06
 
 - Fixed Galactic War using a different copy of a file than a skirmish does when two server mods ship that file: it now uses the copy from the mod that Community Mods loads first, as a skirmish does

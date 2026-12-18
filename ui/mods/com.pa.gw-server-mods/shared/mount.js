@@ -43,8 +43,7 @@
 
   function mountAtRoot(mod) {
     // Nothing can mount a folder at the root: zip.mount rejects one and there is
-    // no directory equivalent. Whether that matters is decided once the mod has
-    // been classified, in reportUnmountableMods.
+    // no directory equivalent. reportUnmountableMods warns about it.
     if (mod.fileSystem) {
       return Promise.resolve(true);
     }
@@ -475,19 +474,10 @@
     );
   }
 
-  // A folder-installed server mod the client has to render cannot be made
-  // visible to it. An AI-only one is unaffected, so this waits for the
-  // classification rather than warning about every folder mod.
+  // A folder-installed server mod never reaches a Galactic War battle, an
+  // AI-only one included. See design.md.
   function reportUnmountableMods(mods) {
-    var mounting = _.map(mods, "identifier");
-    var stranded = _.filter(
-      ns.manifest.clientRelevantServerMods(),
-      function (mod) {
-        return mod.fileSystem && _.includes(mounting, mod.identifier);
-      }
-    );
-
-    _.forEach(stranded, function (mod) {
+    _.forEach(_.filter(mods, "fileSystem"), function (mod) {
       ns.alarm("filesystem_server_mod", {
         identifier: mod.identifier,
         path: mod.installedPath,

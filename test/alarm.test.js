@@ -65,7 +65,7 @@ describe("alarm", () => {
     assert.equal(ctx.GwServerMods.alarms().length, 1);
   });
 
-  it("creates one banner and reuses it, naming each code once", () => {
+  it("creates one banner and reuses it, with each code once and every mod named", () => {
     const document = fakeDocument();
     const ctx = load({ document, loc: paLoc() });
 
@@ -78,8 +78,7 @@ describe("alarm", () => {
     assert.equal(banner.id, "gw-sm-alarm");
     assert.match(banner.style.cssText, /position:fixed/);
     assert.match(banner.textContent, /^GW Server Mods: /);
-    assert.match(banner.textContent, /\(a\)/);
-    assert.doesNotMatch(banner.textContent, /\(b\)/);
+    assert.match(banner.textContent, /\(a, b\)/);
     assert.equal(banner.textContent.split("  |  ").length, 2);
   });
 
@@ -108,6 +107,65 @@ describe("alarm", () => {
         ZIP_MISSING +
         " (com.example.server)  |  " +
         CMM_UNAVAILABLE
+    );
+  });
+
+  it("names each mod once, in the order they were first raised, and keeps a raise that names none", () => {
+    const document = fakeDocument();
+    const ctx = load({ document, loc: paLoc() });
+
+    ctx.GwServerMods.alarm("zip_missing", { identifier: "com.b" });
+    ctx.GwServerMods.alarm("cmm_unavailable", {});
+    ctx.GwServerMods.alarm("zip_missing", { identifier: "com.a" });
+    ctx.GwServerMods.alarm("zip_missing", { identifier: "com.b" });
+    ctx.GwServerMods.alarm("zip_missing", {});
+
+    assert.equal(
+      document.appended[0].textContent,
+      "GW Server Mods: " +
+        ZIP_MISSING +
+        "  |  " +
+        ZIP_MISSING +
+        " (com.b, com.a)  |  " +
+        CMM_UNAVAILABLE
+    );
+    assert.equal(ctx.GwServerMods.alarms().length, 5);
+  });
+
+  it("takes the list separator from the translation", () => {
+    const document = fakeDocument();
+    const ctx = load({
+      document,
+      loc: paLoc({
+        "__wording__ (__identifier__)": "__wording__（__identifier__）",
+        "__first__, __next__": "__first__、__next__",
+        [ZIP_MISSING]: "缺少。",
+      }),
+    });
+
+    ctx.GwServerMods.alarm("zip_missing", { identifier: "com.a" });
+    ctx.GwServerMods.alarm("zip_missing", { identifier: "com.b" });
+    ctx.GwServerMods.alarm("zip_missing", { identifier: "com.c" });
+
+    assert.equal(
+      document.appended[0].textContent,
+      "GW Server Mods: 缺少。（com.a、com.b、com.c）"
+    );
+  });
+
+  it("puts identifiers in as they are when joining them", () => {
+    const document = fakeDocument();
+    const ctx = load({
+      document,
+      loc: paLoc({ "__first__, __next__": "__first__,__next__" }),
+    });
+
+    ctx.GwServerMods.alarm("zip_missing", { identifier: "com.$&.__next__" });
+    ctx.GwServerMods.alarm("zip_missing", { identifier: "__first__" });
+
+    assert.equal(
+      document.appended[0].textContent,
+      "GW Server Mods: " + ZIP_MISSING + " (com.$&.__next__,__first__)"
     );
   });
 

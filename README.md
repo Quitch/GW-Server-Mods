@@ -34,7 +34,8 @@ into the game's virtual filesystem, so such a mod's files never reach the client
 referee cannot read its unit specs and the renderer has no models, leaving units missing
 rather than merely untextured. The mod detects this and says so on the galaxy map instead
 of letting you find out mid-battle. Install the mod as a zip, which is what the in-game
-Community Mod Manager does. Server mods that only add AI data are unaffected, and client
+Community Mod Manager does. This applies to server mods that only add AI data too: their
+AI files never reach a Galactic War battle, and the same warning is shown for them. Client
 mods installed as a folder are fine.
 
 Only a locally hosted Galactic War is supported, which is what co-op uses. A Galactic War on
@@ -72,4 +73,4 @@ then cannot read the mod's unit specs, and the server starts with no commanders.
 
 ## Licence
 
-[CC BY 4.0](LICENSE)
+[MIT](LICENSE)

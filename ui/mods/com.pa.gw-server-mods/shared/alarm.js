@@ -63,16 +63,38 @@
     });
   }
 
-  function describe(record) {
-    var wording = loc(WORDING[record.code] || record.code);
-    var identifier = record.detail && record.detail.identifier;
+  function joinAll(parts, key) {
+    var separator = format(key);
 
-    return identifier
-      ? fill(format("!LOC:__wording__ (__identifier__)"), {
+    return _.reduce(parts, function (text, part) {
+      return fill(separator, { first: text, next: part });
+    });
+  }
+
+  function describe(code) {
+    var wording = loc(WORDING[code] || code);
+    var records = _.filter(raised, { code: code });
+    var identifiers = _(records)
+      .map("detail.identifier")
+      .compact()
+      .uniq()
+      .value();
+    var parts = [];
+
+    if (!_.every(records, "detail.identifier")) {
+      parts.push(wording);
+    }
+
+    if (identifiers.length) {
+      parts.push(
+        fill(format("!LOC:__wording__ (__identifier__)"), {
           wording: wording,
-          identifier: identifier,
+          identifier: joinAll(identifiers, "!LOC:__first__, __next__"),
         })
-      : wording;
+      );
+    }
+
+    return parts;
   }
 
   // Not every scene composites its root document, live_game in particular.
@@ -107,14 +129,11 @@
       return;
     }
 
-    var parts = _.map(_.uniq(raised, "code"), describe);
-    var separator = format("!LOC:__first__  |  __next__");
+    var parts = _(raised).map("code").uniq().map(describe).flatten().value();
 
     element.textContent = fill(format("!LOC:__name__: __alarms__"), {
       name: loc("!LOC:GW Server Mods"),
-      alarms: _.reduce(parts, function (text, part) {
-        return fill(separator, { first: text, next: part });
-      }),
+      alarms: joinAll(parts, "!LOC:__first__  |  __next__"),
     });
   }
 
