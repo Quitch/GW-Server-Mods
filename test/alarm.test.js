@@ -242,6 +242,32 @@ describe("alarm", () => {
     assert.equal(text(document, 1), "GW Server Mods: " + FOLDER);
   });
 
+  it("treats an identifier the banner cannot write as naming no mod, so the close still works", () => {
+    const document = fakeDocument();
+    const ctx = load({ document, loc: paLoc() });
+    const unwritable = {
+      toString() {
+        throw new Error("no text");
+      },
+    };
+
+    ctx.GwServerMods.alarm("zip_missing", { identifier: "a" });
+    ctx.GwServerMods.alarm("filesystem_server_mod", {
+      identifier: Object.create(null),
+    });
+    ctx.GwServerMods.alarm("filesystem_server_mod", { identifier: unwritable });
+
+    assert.equal(
+      text(document),
+      "GW Server Mods: " + ZIP_MISSING + " (a)  |  " + FOLDER
+    );
+
+    click(closeButton(document));
+
+    assert.equal(shownBanner(document), null);
+    assert.equal(ctx.sessionStorage.store[CLOSED_KEY], undefined);
+  });
+
   it("reads a stored value that is not a list as nothing closed", () => {
     for (const stored of ["{", '"f"', "null"]) {
       const document = fakeDocument();

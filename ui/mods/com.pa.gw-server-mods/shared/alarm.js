@@ -77,17 +77,25 @@
     });
   }
 
+  // The mod a record names, as the banner writes it, or null if it names none.
+  // ns.alarm is public, so the identifier may be a value String() rejects.
+  function modName(record) {
+    var identifier = record.detail.identifier;
+
+    try {
+      return identifier ? String(identifier) || null : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
   function describe(shown, code) {
     var wording = loc(WORDING[code] || code);
     var records = _.filter(shown, { code: code });
-    var identifiers = _(records)
-      .map("detail.identifier")
-      .compact()
-      .uniq()
-      .value();
+    var identifiers = _(records).map(modName).compact().uniq().value();
     var parts = [];
 
-    if (!_.every(records, "detail.identifier")) {
+    if (!_.every(records, modName)) {
       parts.push(wording);
     }
 
@@ -116,13 +124,8 @@
     return _.union(_.isArray(stored) ? stored : [], closedHere);
   }
 
-  // The mod a folder warning names on the banner, as the banner writes it.
   function namedFolderMod(record) {
-    var identifier = record.detail.identifier;
-
-    return record.code === FOLDER_CODE && identifier
-      ? String(identifier)
-      : null;
+    return record.code === FOLDER_CODE ? modName(record) : null;
   }
 
   function visible() {
