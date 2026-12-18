@@ -42,13 +42,18 @@ function fakeElement(tag) {
       element.childNodes.push(child);
       return child;
     },
-    removeChild: (child) => {
-      element.childNodes.splice(element.childNodes.indexOf(child), 1);
-      child.parentNode = null;
-      return child;
+    remove: () => {
+      const parent = element.parentNode;
+      if (parent) {
+        parent.childNodes.splice(parent.childNodes.indexOf(element), 1);
+        element.parentNode = null;
+      }
     },
     addEventListener: (type, listener) => {
-      (element.listeners[type] = element.listeners[type] || []).push(listener);
+      if (!element.listeners[type]) {
+        element.listeners[type] = [];
+      }
+      element.listeners[type].push(listener);
     },
     get lastChild() {
       return element.childNodes[element.childNodes.length - 1] || null;

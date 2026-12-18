@@ -143,7 +143,7 @@
     var identifiers = _(visible()).map(namedFolderMod).compact().uniq().value();
 
     hiddenBefore = raised.length;
-    element.parentNode.removeChild(element);
+    element.remove();
 
     if (!identifiers.length) {
       return;
