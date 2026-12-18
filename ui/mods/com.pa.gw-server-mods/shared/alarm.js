@@ -116,24 +116,28 @@
     return _.union(_.isArray(stored) ? stored : [], closedHere);
   }
 
+  // The mod a folder warning names on the banner, as the banner writes it.
+  function namedFolderMod(record) {
+    var identifier = record.detail.identifier;
+
+    return record.code === FOLDER_CODE && identifier
+      ? String(identifier)
+      : null;
+  }
+
   function visible() {
     var closed = closedFolderMods();
 
     return _.reject(raised.slice(hiddenBefore), function (record) {
-      return (
-        record.code === FOLDER_CODE &&
-        _.includes(closed, record.detail.identifier)
-      );
+      var named = namedFolderMod(record);
+
+      return named !== null && _.includes(closed, named);
     });
   }
 
   function close() {
     var element = document.getElementById(BANNER_ID);
-    var identifiers = _(visible())
-      .filter({ code: FOLDER_CODE })
-      .map("detail.identifier")
-      .filter(_.isString)
-      .value();
+    var identifiers = _(visible()).map(namedFolderMod).compact().uniq().value();
 
     hiddenBefore = raised.length;
     element.parentNode.removeChild(element);

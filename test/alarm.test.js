@@ -218,15 +218,28 @@ describe("alarm", () => {
     assert.equal(text(document, 1), "GW Server Mods: " + FOLDER);
   });
 
-  it("stores only the identifiers that are strings", () => {
+  it("keeps closed the mods the banner named, as it wrote them, and nothing it did not name", () => {
     const document = fakeDocument();
-    const ctx = load({ document });
+    const ctx = load({ document, loc: paLoc() });
 
     ctx.GwServerMods.alarm("filesystem_server_mod", { identifier: 7 });
+    ctx.GwServerMods.alarm("filesystem_server_mod", { identifier: "" });
+    ctx.GwServerMods.alarm("filesystem_server_mod", { identifier: "f" });
     ctx.GwServerMods.alarm("filesystem_server_mod", { identifier: "f" });
     click(closeButton(document));
 
-    assert.deepEqual(JSON.parse(ctx.sessionStorage.store[CLOSED_KEY]), ["f"]);
+    assert.deepEqual(JSON.parse(ctx.sessionStorage.store[CLOSED_KEY]), [
+      "7",
+      "f",
+    ]);
+
+    ctx.GwServerMods.alarm("filesystem_server_mod", { identifier: 7 });
+
+    assert.equal(document.appended.length, 1);
+
+    ctx.GwServerMods.alarm("filesystem_server_mod", { identifier: "" });
+
+    assert.equal(text(document, 1), "GW Server Mods: " + FOLDER);
   });
 
   it("reads a stored value that is not a list as nothing closed", () => {
