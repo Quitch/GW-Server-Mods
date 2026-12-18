@@ -48,11 +48,15 @@ function closeButton(document, index) {
   return document.appended[index || 0].childNodes[0];
 }
 
-// A click as the browser delivers it: every click listener, in order.
-function click(element) {
-  (element.listeners.click || []).forEach((listener) =>
-    listener.call(element, { type: "click", target: element })
+// An event as the browser delivers it: every listener for its type, in order.
+function dispatch(element, type) {
+  (element.listeners[type] || []).forEach((listener) =>
+    listener.call(element, { type: type, target: element })
   );
+}
+
+function click(element) {
+  dispatch(element, "click");
 }
 
 function shownBanner(document) {
@@ -121,6 +125,24 @@ describe("alarm", () => {
     assert.equal(button.textContent, "\u00d7");
     assert.match(button.style.cssText, /pointer-events:auto/);
     assert.equal(banner.childNodes.length, 2);
+  });
+
+  it("highlights the close button while the pointer is over it", () => {
+    const document = fakeDocument();
+    const ctx = load({ document });
+
+    ctx.GwServerMods.alarm("zip_missing", { identifier: "a" });
+    const button = closeButton(document);
+
+    dispatch(button, "mouseover");
+
+    assert.equal(button.style.backgroundColor, "#c92a2a");
+    assert.equal(button.style.color, "#ffffff");
+
+    dispatch(button, "mouseout");
+
+    assert.equal(button.style.backgroundColor, "transparent");
+    assert.equal(button.style.color, "#e8f0ff");
   });
 
   it("closes the whole banner and keeps every record and log line", () => {
