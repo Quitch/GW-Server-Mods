@@ -1034,6 +1034,23 @@ start, so they are raised on screen as well as in the console, in wording a play
 act on. The banner is a bonus rather than the report: not every scene composites its root
 document, `live_game` in particular.
 
+### Closing the banner
+
+The banner lets clicks through, except on its close button, which closes everything on it.
+The alarms stay in `ns.alarms()` and in the log; only the banner changes. An alarm raised
+after the close shows the banner again, naming only that raise.
+
+The folder-mod warning (`filesystem_server_mod`) is raised again on every battle-path run: the
+`gw_play` load, the Fight click, and the `connect_to_game` and hook runs. A close that lasted
+only for the page would come back within seconds, and a player who keeps a folder mod on
+purpose would see it on every visit. So the close keeps the identifiers it named in
+`sessionStorage` under `gw_server_mods_closed_folder_mods`, and a folder-mod warning for one
+of them is not shown again until PA restarts. A folder mod it did not name still raises the
+banner. `sessionStorage` is per panel, and every scene that raises this alarm runs in the main
+view, which keeps it across scene changes. On build 124755 the key survived a scene reload on
+CEF and Coherent, and a trip through `start` and a battle on CEF, and was gone after a restart
+on both. A raise with no identifier is closed for the page only.
+
 ### Logging
 
 PA's log file keeps only the **first** console argument, so every call builds one
