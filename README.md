@@ -62,7 +62,8 @@ that only the client uses (icons, images, animations) belongs in the client mod.
 download the client mod once, while the server mod is uploaded and downloaded again every
 session. On current builds the game rebuilds its icon atlas whenever the mounted files
 change, so an icon left in your server mod still showed in Galactic War once this mod mounted
-it (seen on the default CEF backend), but it costs that download every session. See "Strategic icons" in [docs/design.md](docs/design.md).
+it (seen on the default CEF backend), but it costs that download every session. See "Strategic
+icons" in [docs/design.md](docs/design.md).
 
 ## Credits
 
