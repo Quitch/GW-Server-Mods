@@ -665,13 +665,22 @@ mod:
 
 Mounting only the server zip therefore produces a correctly shaped commander rendered
 entirely in white. `pairedClientMods()` reads each active server mod's declared
-`companions` array and mounts the active client mods it names — Legion's server
+`companions` array and mounts the installed client mods it names — Legion's server
 `modinfo.json` declares `"companions": ["com.pa.legion-expansion-client"]`. The
 dependency is stated by the mod author rather than inferred from a name. A declared
-companion that is not active is logged as `companion client mods not all active` rather
+companion that is not installed is logged as `companion client mods not all active` rather
 than alarmed — the right severity, since the failure is a white unit and not a broken
 battle. The residual risk is a server mod that ships split art but declares no
 `companions`: it gets no pairing at all, silently.
+
+Installed, not enabled, because a co-op host's launch disables the companions. Stock
+`gw_play.js` `runWithRequiredClientModsOnly` sets `enabled` to false on every client mod
+outside the required `galacticWarMod` set while it hires the shared referee, then calls
+`remountClientMods()`, whose content rebuild runs through the accessor. Pairing only the
+enabled mods there mounted the models without their textures, and a texture that fails in
+that rebuild stays failed for the battle: the restore's rebuilds do not retry it (#108).
+Community Mods' own `activateCompanionMods` likewise mounts a companion whether or not it
+is enabled.
 
 ### The content catalogue
 

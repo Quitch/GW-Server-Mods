@@ -224,7 +224,64 @@ describe("manifest.pairedClientMods", () => {
     );
   });
 
-  it("logs when a companion is not active", () => {
+  it("pairs an installed companion that is not enabled", () => {
+    const { ns } = scene({
+      cmmOptions: {
+        serverMods: [mod({ companions: ["com.faction.client"] })],
+        clientMods: [],
+        installedMods: [
+          mod({ identifier: "com.example.server", context: "server" }),
+          mod({
+            identifier: "com.faction.client",
+            context: "client",
+            enabled: false,
+            priority: 200,
+          }),
+          mod({
+            identifier: "com.faction.extra",
+            context: "client",
+            enabled: false,
+            priority: 100,
+          }),
+        ],
+      },
+    });
+
+    assert.deepEqual(
+      ns.manifest.pairedClientMods().map((m) => m.identifier),
+      ["com.faction.client"]
+    );
+  });
+
+  it("orders installed companions by priority", () => {
+    const { ns } = scene({
+      cmmOptions: {
+        serverMods: [mod({ companions: ["com.b", "com.a"] })],
+        installedMods: [
+          mod({ identifier: "com.b", context: "client", priority: 200 }),
+          mod({ identifier: "com.a", context: "client", priority: 100 }),
+        ],
+      },
+    });
+
+    assert.deepEqual(
+      ns.manifest.pairedClientMods().map((m) => m.identifier),
+      ["com.a", "com.b"]
+    );
+  });
+
+  it("reads an installed list that is not an array as empty", () => {
+    const { ns } = scene({
+      cmmOptions: {
+        serverMods: [mod({ companions: ["com.a"] })],
+        installedMods: "not-a-list",
+      },
+    });
+
+    assert.deepEqual(ns.manifest.pairedClientMods(), []);
+  });
+
+  it("logs when a companion is not installed", () => {
     const fixture = scene({
       cmmOptions: {
         serverMods: [mod({ companions: ["com.present", "com.missing"] })],
