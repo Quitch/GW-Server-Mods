@@ -3,6 +3,7 @@
 ## Unreleased
 
 - The GW Server Mods warning can now be closed. A closed warning about a server mod installed as a folder stays closed until you restart PA
+- Fixed the units of factions such as Legion and Bug Faction showing in white for the host of a co-op Galactic War battle
 
 ## v1.6.4 - 2026-12-18
 
