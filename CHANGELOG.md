@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## v1.6.5 - 2026-12-21
+
+- The GW Server Mods warning can now be closed. A closed warning about a server mod installed as a folder stays closed until you restart PA
+- Fixed the units of factions such as Legion and Bug Faction showing in white for the host of a co-op Galactic War battle
+
 ## v1.6.4 - 2026-12-18
 
 - Galactic War now warns about a server mod installed as a folder that only adds AI, such as an AI mod. Like any server mod installed as a folder, Galactic War cannot use it; install it as a zip from Community Mods

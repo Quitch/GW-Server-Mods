@@ -8,6 +8,12 @@
   }
 
   var raised = [];
+  var hiddenBefore = 0;
+  var closedHere = [];
+
+  var BANNER_ID = "gw-sm-alarm";
+  var FOLDER_CODE = "filesystem_server_mod";
+  var CLOSED_KEY = "gw_server_mods_closed_folder_mods";
 
   var WORDING = {
     cmm_unavailable:
@@ -71,17 +77,25 @@
     });
   }
 
-  function describe(code) {
+  // The mod a record names, as the banner writes it, or null if it names none.
+  // ns.alarm is public, so reading the identifier or converting it may throw.
+  function modName(record) {
+    try {
+      var identifier = record.detail.identifier;
+
+      return identifier ? String(identifier) || null : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function describe(shown, code) {
     var wording = loc(WORDING[code] || code);
-    var records = _.filter(raised, { code: code });
-    var identifiers = _(records)
-      .map("detail.identifier")
-      .compact()
-      .uniq()
-      .value();
+    var records = _.filter(shown, { code: code });
+    var identifiers = _(records).map(modName).compact().uniq().value();
     var parts = [];
 
-    if (!_.every(records, "detail.identifier")) {
+    if (!_.every(records, modName)) {
       parts.push(wording);
     }
 
@@ -97,9 +111,56 @@
     return parts;
   }
 
+  // See design.md.
+  function closedFolderMods() {
+    var stored;
+
+    try {
+      stored = JSON.parse(sessionStorage.getItem(CLOSED_KEY) || "[]");
+    } catch (e) {
+      stored = [];
+    }
+
+    return _.union(_.isArray(stored) ? stored : [], closedHere);
+  }
+
+  function namedFolderMod(record) {
+    return record.code === FOLDER_CODE ? modName(record) : null;
+  }
+
+  function visible() {
+    var closed = closedFolderMods();
+
+    return _.reject(raised.slice(hiddenBefore), function (record) {
+      var named = namedFolderMod(record);
+
+      return named !== null && _.includes(closed, named);
+    });
+  }
+
+  function close() {
+    var element = document.getElementById(BANNER_ID);
+    var identifiers = _(visible()).map(namedFolderMod).compact().uniq().value();
+
+    hiddenBefore = raised.length;
+    element.remove();
+
+    if (!identifiers.length) {
+      return;
+    }
+
+    closedHere = _.union(closedHere, identifiers);
+
+    try {
+      sessionStorage.setItem(CLOSED_KEY, JSON.stringify(closedFolderMods()));
+    } catch (e) {
+      ns.log("closed folder warning not kept " + (e && e.message));
+    }
+  }
+
   // Not every scene composites its root document, live_game in particular.
   function banner() {
-    var existing = document.getElementById("gw-sm-alarm");
+    var existing = document.getElementById(BANNER_ID);
 
     if (existing) {
       return existing;
@@ -110,28 +171,63 @@
     }
 
     var element = document.createElement("div");
-    element.id = "gw-sm-alarm";
+    element.id = BANNER_ID;
     element.style.cssText =
       "position:fixed;left:12px;top:12px;z-index:2147483647;" +
       "max-width:560px;padding:8px 10px;" +
       "font:12px/1.35 Consolas,monospace;color:#e8f0ff;" +
       "background:rgba(10,24,40,0.94);border:1px solid #c92a2a;" +
       "pointer-events:none;word-break:break-word;";
+
+    // Stock global.css styles every button; these inline styles override it.
+    var button = document.createElement("button");
+    button.type = "button";
+    button.textContent = "\u00d7";
+    button.style.cssText =
+      "float:right;margin:-2px -4px 0 8px;padding:2px 6px;" +
+      "font:bold 16px/1 Consolas,monospace;color:#e8f0ff;" +
+      "background:none;border:0;box-shadow:none;" +
+      "cursor:pointer;pointer-events:auto;";
+    button.addEventListener("click", close);
+
+    // Inline styles cannot take :hover, so the pointer sets the highlight.
+    button.addEventListener("mouseover", function () {
+      button.style.backgroundColor = "#c92a2a";
+      button.style.color = "#ffffff";
+    });
+    button.addEventListener("mouseout", function () {
+      button.style.backgroundColor = "transparent";
+      button.style.color = "#e8f0ff";
+    });
+
+    element.appendChild(button);
+    element.appendChild(document.createElement("span"));
     document.body.appendChild(element);
 
     return element;
   }
 
   function show() {
+    var shown = visible();
+
+    if (!shown.length) {
+      return;
+    }
+
     var element = banner();
 
     if (!element) {
       return;
     }
 
-    var parts = _(raised).map("code").uniq().map(describe).flatten().value();
+    var parts = _(shown)
+      .map("code")
+      .uniq()
+      .map(_.partial(describe, shown))
+      .flatten()
+      .value();
 
-    element.textContent = fill(format("!LOC:__name__: __alarms__"), {
+    element.lastChild.textContent = fill(format("!LOC:__name__: __alarms__"), {
       name: loc("!LOC:GW Server Mods"),
       alarms: joinAll(parts, "!LOC:__first__  |  __next__"),
     });

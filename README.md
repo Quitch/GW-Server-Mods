@@ -35,8 +35,9 @@ referee cannot read its unit specs and the renderer has no models, leaving units
 rather than merely untextured. The mod detects this and says so on the galaxy map instead
 of letting you find out mid-battle. Install the mod as a zip, which is what the in-game
 Community Mod Manager does. This applies to server mods that only add AI data too: their
-AI files never reach a Galactic War battle, and the same warning is shown for them. Client
-mods installed as a folder are fine.
+AI files never reach a Galactic War battle, and the same warning is shown for them. Close
+the warning and it stays closed for those mods until you restart PA. Client mods installed
+as a folder are fine.
 
 Only a locally hosted Galactic War is supported, which is what co-op uses. A Galactic War on
 a remote or dedicated server cannot receive mod files at all: the base game's upload path is
@@ -61,7 +62,8 @@ that only the client uses (icons, images, animations) belongs in the client mod.
 download the client mod once, while the server mod is uploaded and downloaded again every
 session. On current builds the game rebuilds its icon atlas whenever the mounted files
 change, so an icon left in your server mod still showed in Galactic War once this mod mounted
-it (seen on the default CEF backend), but it costs that download every session. See "Strategic icons" in [docs/design.md](docs/design.md).
+it (seen on the default CEF backend), but it costs that download every session. See "Strategic
+icons" in [docs/design.md](docs/design.md).
 
 ## Credits
 
