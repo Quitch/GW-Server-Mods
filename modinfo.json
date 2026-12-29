@@ -97,5 +97,8 @@
       "coui://ui/mods/com.pa.gw-server-mods/live_game_players/ui.js"
     ]
   },
-  "dependencies": ["com.pa.quitch.modtranslations"]
+  "dependencies": [
+    "com.pa.quitch.modtranslations",
+    "com.pa.quitch.mod-changelogs"
+  ]
 }

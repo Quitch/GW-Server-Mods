@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## Unreleased
+
+- Requires Mod Changelogs, which Community Mods installs with this mod
+
 ## v1.6.5 - 2026-12-21
 
 - The GW Server Mods warning can now be closed. A closed warning about a server mod installed as a folder stays closed until you restart PA
