@@ -19,13 +19,14 @@ The branch it skips — `activeServerModIdentifiersToMount()` → `checkCompanio
 reaches it, so no server mod is mounted, the referee cannot read the mod's unit specs, and
 the server starts with `commanders:[null]`.
 
-## Chrome 40
+## Chromium 150
 
-Shipped code runs in Coherent UI's Chrome 40. No `let`, arrow functions, template literals
-or `class`; a parse error takes out the whole script rather than the line. `eslint.config.mjs`
-is the executable statement of that limit and its whitelist is exhaustive — no entry means
-no. `ko`, `_` (lodash 3.9.3), `$` and `api` are globals, and every scene shares one JS scope,
-which is why each module is an IIFE that guards against being loaded twice.
+Shipped code runs in PA's CEF, Chromium 150: ES2026 and nothing later. A parse error takes
+out the whole script rather than the line. `eslint.config.mjs` is the executable statement
+of that limit. `ko`, `_` (lodash 3.9.3), `$` and `api` are globals, and every scene shares
+one JS scope, which is why each module is an IIFE that guards against being loaded twice,
+and why a top-level `let`, `const` or `class` is banned: a name another script also
+declares is a SyntaxError.
 
 ## Promises
 
@@ -41,10 +42,9 @@ A native promise is invisible to `$.when` for the same reason — it has no `pro
 method either — so a chain cannot mix the two.
 
 Native promises adopt any thenable, engine promises included, so `Promise.resolve` and
-`Promise.all` cannot fail this way. `Promise` is Chrome 32, inside the Chrome 40 limit,
-and `eslint.config.mjs` whitelists it. `Promise.allSettled` is Chrome 76 and is not
-available; `shared/promise.js` supplies `ns.settled`, which neutralises each input first
-so one failure cannot cancel the rest.
+`Promise.all` cannot fail this way. `Promise.allSettled` was missing from PA's old
+Chrome 40 UI, so `shared/promise.js` supplies `ns.settled`, which neutralises each input
+first so one failure cannot cancel the rest.
 
 `ns.jq` builds a `$.Deferred` from a thenable. Everything the mod hands out goes through
 it, stock callers and other mods alike:
