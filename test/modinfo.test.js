@@ -140,9 +140,12 @@ describe("modinfo release metadata", () => {
     assert.equal(info.galacticWarMod, true);
   });
 
-  it("depends on Mod Translations and loads after it", () => {
+  it("depends on Mod Translations, which it loads after, and Mod Changelogs", () => {
     // Mod Translations has priority 50; GWO's 200 must stay above this mod's.
-    assert.deepEqual(info.dependencies, ["com.pa.quitch.modtranslations"]);
+    assert.deepEqual(info.dependencies, [
+      "com.pa.quitch.modtranslations",
+      "com.pa.quitch.mod-changelogs",
+    ]);
     assert.equal(info.priority, undefined);
   });
 

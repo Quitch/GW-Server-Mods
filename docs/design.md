@@ -665,13 +665,22 @@ mod:
 
 Mounting only the server zip therefore produces a correctly shaped commander rendered
 entirely in white. `pairedClientMods()` reads each active server mod's declared
-`companions` array and mounts the active client mods it names — Legion's server
+`companions` array and mounts the installed client mods it names — Legion's server
 `modinfo.json` declares `"companions": ["com.pa.legion-expansion-client"]`. The
 dependency is stated by the mod author rather than inferred from a name. A declared
-companion that is not active is logged as `companion client mods not all active` rather
+companion that is not installed is logged as `companion client mods not all active` rather
 than alarmed — the right severity, since the failure is a white unit and not a broken
 battle. The residual risk is a server mod that ships split art but declares no
 `companions`: it gets no pairing at all, silently.
+
+Installed, not enabled, because a co-op host's launch disables the companions. Stock
+`gw_play.js` `runWithRequiredClientModsOnly` sets `enabled` to false on every client mod
+outside the required `galacticWarMod` set while it hires the shared referee, then calls
+`remountClientMods()`, whose content rebuild runs through the accessor. Pairing only the
+enabled mods there mounted the models without their textures, and a texture that fails in
+that rebuild stays failed for the battle: the restore's rebuilds do not retry it (#108).
+Community Mods' own `activateCompanionMods` likewise mounts a companion whether or not it
+is enabled.
 
 ### The content catalogue
 
@@ -1033,6 +1042,25 @@ Failures here otherwise surface much later as a missing unit or a battle that wi
 start, so they are raised on screen as well as in the console, in wording a player can
 act on. The banner is a bonus rather than the report: not every scene composites its root
 document, `live_game` in particular.
+
+### Closing the banner
+
+The banner lets clicks through, except on its close button, which closes everything on it.
+The button turns red while the pointer is over it; inline styles cannot take `:hover`, so
+`mouseover` and `mouseout` set it.
+The alarms stay in `ns.alarms()` and in the log; only the banner changes. An alarm raised
+after the close shows the banner again, naming only that raise.
+
+The folder-mod warning (`filesystem_server_mod`) is raised again on every battle-path run: the
+`gw_play` load, the Fight click, and the `connect_to_game` and hook runs. A close that lasted
+only for the page would come back within seconds, and a player who keeps a folder mod on
+purpose would see it on every visit. So the close keeps the identifiers it named in
+`sessionStorage` under `gw_server_mods_closed_folder_mods`, and a folder-mod warning for one
+of them is not shown again until PA restarts. A folder mod it did not name still raises the
+banner. `sessionStorage` is per panel, and every scene that raises this alarm runs in the main
+view, which keeps it across scene changes. On build 124755 the key survived a scene reload on
+CEF and Coherent, and a trip through `start` and a battle on CEF, and was gone after a restart
+on both. A raise with no identifier is closed for the page only.
 
 ### Logging
 

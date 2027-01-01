@@ -157,6 +157,23 @@
     return _.find(activeServerMods(), "identifier", wanted);
   }
 
+  // Installed, not only enabled: stock's co-op host launch disables every
+  // client mod but its required ones while it rebuilds content. See design.md.
+  function installedClientMods() {
+    var mgr = manager();
+
+    if (_.isFunction(mgr.installedMods)) {
+      return _.sortBy(
+        _.filter(arrayOrEmpty(mgr.installedMods()), "context", "client"),
+        "priority"
+      );
+    }
+
+    return _.isFunction(mgr.activeInstalledClientMods)
+      ? mgr.activeInstalledClientMods()
+      : null;
+  }
+
   // A faction splits its art: models in the server mod, textures in the client
   // mod it names in `companions`. `mods`, when given, limits the pairing to
   // those server mods. See design.md.
@@ -165,11 +182,11 @@
     var clientRecords;
 
     if (available()) {
-      if (!_.isFunction(manager().activeInstalledClientMods)) {
+      clientRecords = installedClientMods();
+      if (!clientRecords) {
         return [];
       }
       records = manager().activeServerModsToMount();
-      clientRecords = manager().activeInstalledClientMods();
     } else if (installed) {
       records = fallbackServerMods();
       clientRecords = fallbackClientMods();
